@@ -1,4 +1,5 @@
 # LinuxForge (v0.1)
+
 Independent, frontend-only Linux practice app. Not affiliated with Red Hat. The terminal is a simulation, not a real Linux system.
 
 Run: `npm ci`, `npm run dev`. Check: `npm test`, `npm run build`.

@@ -73,7 +73,9 @@ function loadTheme(): 'dark' | 'light' {
 function PermCalc({ onInsert }: { onInsert: (cmd: string) => void }) {
   const [m, setM] = useState(0o640);
   const octal = m.toString(8).padStart(3, '0');
-  const symbolic = Array.from({ length: 9 }, (_, k) => (m & (256 >> k) ? 'rwx'[k % 3] : '-')).join('');
+  const symbolic = Array.from({ length: 9 }, (_, k) => (m & (256 >> k) ? 'rwx'[k % 3] : '-')).join(
+    ''
+  );
 
   return (
     <fieldset className="perm-card">
@@ -130,7 +132,9 @@ function App() {
   const [at, setAt] = useState(0);
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [line, setLine] = useState('');
-  const [log, setLog] = useState('Simulated Linux terminal. Type help to see supported commands.\n');
+  const [log, setLog] = useState(
+    'Simulated Linux terminal. Type help to see supported commands.\n'
+  );
   const [hist, setHist] = useState<string[]>([]);
   const [pos, setPos] = useState(0);
   const [theme, setTheme] = useState<'dark' | 'light'>(loadTheme);
@@ -171,11 +175,13 @@ function App() {
     end.current?.scrollIntoView({ block: 'nearest' });
   }, [log]);
 
-  const complete = (x: Lesson) => data.done.includes(x.id) && (!x.quiz || data.done.includes('q:' + x.id));
+  const complete = (x: Lesson) =>
+    data.done.includes(x.id) && (!x.quiz || data.done.includes('q:' + x.id));
   const completedCount = useMemo(() => items.filter(complete).length, [data.done]);
   const progressPct = Math.round((completedCount / items.length) * 100);
 
-  const add = (ids: string[]) => setData((d) => ({ ...d, done: [...new Set([...d.done, ...ids])] }));
+  const add = (ids: string[]) =>
+    setData((d) => ({ ...d, done: [...new Set([...d.done, ...ids])] }));
   const prompt = `student@forge:/${data.state.cwd.join('/')}$`;
   const WARN = 'Unsaved changes. Press Close again to discard them.';
 
@@ -255,7 +261,14 @@ function App() {
             aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen((v) => !v)}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
               <path d="M3 6h18M3 12h18M3 18h18" strokeLinecap="round" />
             </svg>
           </button>
@@ -288,7 +301,13 @@ function App() {
               </span>
               <span className="progress-pct">{progressPct}%</span>
             </div>
-            <div className="progress-track" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
+            <div
+              className="progress-track"
+              role="progressbar"
+              aria-valuenow={progressPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
               <div className="progress-fill" style={{ width: `${progressPct}%` }} />
             </div>
           </div>
@@ -303,12 +322,26 @@ function App() {
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           >
             {theme === 'dark' ? (
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <circle cx="12" cy="12" r="4" />
                 <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
               </svg>
             ) : (
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
               </svg>
             )}
@@ -332,7 +365,14 @@ function App() {
         {sidebarOpen && (
           <aside className="sidebar" aria-label="Curriculum navigation">
             <div className="sidebar-search">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <circle cx="11" cy="11" r="8" />
                 <path d="m21 21-4.3-4.3" />
               </svg>
@@ -354,7 +394,8 @@ function App() {
                     (!normalizedSearch ||
                       x.title.toLowerCase().includes(normalizedSearch) ||
                       x.group.toLowerCase().includes(normalizedSearch) ||
-                      (x.commands?.some((c) => c.toLowerCase().includes(normalizedSearch)) ?? false))
+                      (x.commands?.some((c) => c.toLowerCase().includes(normalizedSearch)) ??
+                        false))
                 );
               const groupDone = items.filter((x) => x.group === g && complete(x)).length;
               const groupTotal = items.filter((x) => x.group === g).length;
@@ -525,7 +566,10 @@ function App() {
                 })}
               </div>
               {pick !== undefined && (
-                <p className={`quiz-feedback ${pick === m.quiz.answer ? 'correct' : 'wrong'}`} role="status">
+                <p
+                  className={`quiz-feedback ${pick === m.quiz.answer ? 'correct' : 'wrong'}`}
+                  role="status"
+                >
                   {pick === m.quiz.answer
                     ? 'Correct. ' + m.quiz.why
                     : 'Not quite. Reread the lesson and try again.'}
@@ -578,7 +622,9 @@ function App() {
                     <button
                       type="button"
                       onClick={() =>
-                        ed.text !== ed.saved && ed.msg !== WARN ? setEd({ ...ed, msg: WARN }) : setEd(null)
+                        ed.text !== ed.saved && ed.msg !== WARN
+                          ? setEd({ ...ed, msg: WARN })
+                          : setEd(null)
                       }
                     >
                       Close
@@ -601,27 +647,16 @@ function App() {
                   </span>
                 </div>
                 <div className="chrome-actions">
-                  <button
-                    type="button"
-                    className="chrome-btn"
-                    onClick={() => runCommand('help')}
-                  >
+                  <button type="button" className="chrome-btn" onClick={() => runCommand('help')}>
                     Help
                   </button>
-                  <button
-                    type="button"
-                    className="chrome-btn"
-                    onClick={() => setLog('')}
-                  >
+                  <button type="button" className="chrome-btn" onClick={() => setLog('')}>
                     Clear
                   </button>
                 </div>
               </div>
 
-              <div
-                className="terminal-body mono"
-                onClick={() => inputRef.current?.focus()}
-              >
+              <div className="terminal-body mono" onClick={() => inputRef.current?.focus()}>
                 <pre className="terminal-log" aria-live="polite">
                   {log.split('\n').map((l, idx) => {
                     const isCmd = l.startsWith('student@forge:');
