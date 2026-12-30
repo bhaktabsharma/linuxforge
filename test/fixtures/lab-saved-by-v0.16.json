@@ -1,0 +1,674 @@
+{
+  "v": 14,
+  "services": {
+    "sshd": { "active": "active", "enabled": true },
+    "crond": { "active": "active", "enabled": true },
+    "httpd": { "active": "failed", "enabled": true },
+    "updater": { "active": "inactive", "enabled": false }
+  },
+  "journal": [
+    { "u": "sshd", "t": "09:00:01 forge systemd[1]: Started OpenSSH server daemon." },
+    {
+      "u": "httpd",
+      "t": "09:00:02 forge httpd[900]: Syntax error in httpd.conf: Invalid command 'Listne'"
+    },
+    {
+      "u": "httpd",
+      "t": "09:00:02 forge systemd[1]: httpd.service: Failed with result 'exit-code'."
+    },
+    { "u": "updater", "t": "09:20:11 forge systemd[1]: Started System Updater." },
+    { "u": "updater", "t": "15:30:00 forge systemd[1]: Stopped System Updater." }
+  ],
+  "cwd": ["home", "student"],
+  "history": [
+    "echo keep > ~/keep.txt",
+    "ln ~/keep.txt ~/hard",
+    "ln -s ~/keep.txt ~/soft",
+    "sudo useradd asha",
+    "mkdir ~/evidence; touch ~/evidence/report.txt",
+    "sudo systemctl disable --now updater",
+    "sudo dnf install -y nginx",
+    "umask 027",
+    "export CASE=42",
+    "ssh-keygen"
+  ],
+  "status": 0,
+  "vars": {
+    "HOME": { "v": "/home/student", "x": true },
+    "USER": { "v": "student", "x": true },
+    "SHELL": { "v": "/bin/bash", "x": true },
+    "PATH": { "v": "/usr/local/bin:/usr/bin", "x": true },
+    "CASE": { "v": "42", "x": true }
+  },
+  "root": {
+    "dir": true,
+    "mode": 493,
+    "owner": "root",
+    "data": "",
+    "kids": {
+      "home": {
+        "dir": true,
+        "mode": 493,
+        "owner": "root",
+        "data": "",
+        "kids": {
+          "student": {
+            "dir": true,
+            "mode": 493,
+            "owner": "student",
+            "data": "",
+            "kids": {
+              ".ssh": {
+                "dir": true,
+                "mode": 493,
+                "owner": "student",
+                "data": "",
+                "kids": {
+                  "backup_key": {
+                    "dir": false,
+                    "mode": 420,
+                    "owner": "student",
+                    "data": "SIMULATED PRIVATE KEY\n",
+                    "kids": {},
+                    "ino": 5
+                  },
+                  "id_ed25519": {
+                    "dir": false,
+                    "mode": 384,
+                    "owner": "student",
+                    "data": "SIMULATED PRIVATE KEY 2htl12htl1\n",
+                    "kids": {},
+                    "mtime": 1798538400000,
+                    "ino": 64
+                  },
+                  "id_ed25519.pub": {
+                    "dir": false,
+                    "mode": 420,
+                    "owner": "student",
+                    "data": "ssh-ed25519 SIMULATED2htl12htl1 student@forge\n",
+                    "kids": {},
+                    "mtime": 1798538400000,
+                    "ino": 65
+                  }
+                },
+                "ino": 4
+              },
+              "keep.txt": {
+                "dir": false,
+                "mode": 420,
+                "owner": "student",
+                "data": "keep\n",
+                "kids": {},
+                "mtime": 1798538400000,
+                "ino": 6
+              },
+              "hard": {
+                "dir": false,
+                "mode": 420,
+                "owner": "student",
+                "data": "keep\n",
+                "kids": {},
+                "mtime": 1798538400000,
+                "ino": 6
+              },
+              "soft": {
+                "dir": false,
+                "mode": 511,
+                "owner": "student",
+                "data": "",
+                "kids": {},
+                "link": "/home/student/keep.txt",
+                "ino": 60
+              },
+              "evidence": {
+                "dir": true,
+                "mode": 493,
+                "owner": "student",
+                "data": "",
+                "kids": {
+                  "report.txt": {
+                    "dir": false,
+                    "mode": 420,
+                    "owner": "student",
+                    "data": "",
+                    "kids": {},
+                    "mtime": 1798538400000,
+                    "ino": 63
+                  }
+                },
+                "ino": 62
+              }
+            },
+            "ino": 3
+          },
+          "asha": { "dir": true, "mode": 448, "owner": "asha", "data": "", "kids": {}, "ino": 61 }
+        },
+        "ino": 2
+      },
+      "usr": {
+        "dir": true,
+        "mode": 493,
+        "owner": "root",
+        "data": "",
+        "kids": {
+          "bin": {
+            "dir": true,
+            "mode": 493,
+            "owner": "root",
+            "data": "",
+            "kids": {
+              "passwd": {
+                "dir": false,
+                "mode": 2541,
+                "owner": "root",
+                "data": "",
+                "kids": {},
+                "ino": 9
+              },
+              "ls": {
+                "dir": false,
+                "mode": 493,
+                "owner": "root",
+                "data": "ELF coreutils ls (unexpected change)\n",
+                "kids": {},
+                "ino": 10
+              }
+            },
+            "ino": 8
+          },
+          "local": {
+            "dir": true,
+            "mode": 493,
+            "owner": "root",
+            "data": "",
+            "kids": {
+              "bin": {
+                "dir": true,
+                "mode": 493,
+                "owner": "root",
+                "data": "",
+                "kids": {
+                  "backup-tool": {
+                    "dir": false,
+                    "mode": 2541,
+                    "owner": "root",
+                    "data": "#!/bin/sh\n",
+                    "kids": {},
+                    "ino": 13
+                  }
+                },
+                "ino": 12
+              }
+            },
+            "ino": 11
+          }
+        },
+        "ino": 7
+      },
+      "tmp": {
+        "dir": true,
+        "mode": 1023,
+        "owner": "root",
+        "data": "",
+        "kids": {
+          ".x": {
+            "dir": true,
+            "mode": 493,
+            "owner": "student",
+            "data": "",
+            "kids": {
+              "kworkerd": {
+                "dir": false,
+                "mode": 493,
+                "owner": "student",
+                "data": "#!/bin/sh\n# simulated\n",
+                "kids": {},
+                "ino": 16
+              }
+            },
+            "ino": 15
+          }
+        },
+        "ino": 14
+      },
+      "srv": {
+        "dir": true,
+        "mode": 493,
+        "owner": "root",
+        "data": "",
+        "kids": {
+          "data": {
+            "dir": true,
+            "mode": 493,
+            "owner": "root",
+            "data": "",
+            "kids": {
+              "customers.csv": {
+                "dir": false,
+                "mode": 420,
+                "owner": "root",
+                "data": "id,name\n1,Asha\n2,Ravi\n",
+                "kids": {},
+                "ino": 19
+              },
+              "config.ini": {
+                "dir": false,
+                "mode": 420,
+                "owner": "root",
+                "data": "mode=production\ndebug=true\n",
+                "kids": {},
+                "ino": 20
+              },
+              "SHA256SUMS": {
+                "dir": false,
+                "mode": 420,
+                "owner": "root",
+                "data": "6b2fecb4eccdff1318eedd3cf876e1c94c37b6578b876734bc73404a9dd0d217  customers.csv\n7e54d5d7e72d67af91dc5ba5a18668414f8fe6eb913fb8e06a3292f62f9b5430  config.ini\n",
+                "kids": {},
+                "ino": 21
+              }
+            },
+            "ino": 18
+          },
+          "capture.pcap": {
+            "dir": false,
+            "mode": 420,
+            "owner": "root",
+            "data": "09:21:00 IP 192.168.56.10.50111 > 203.0.113.9.4444: Flags [S]\n09:21:12 IP 192.168.56.10.41000 > 192.168.56.2.53: A? example.com\n09:22:00 IP 192.168.56.10.50112 > 203.0.113.9.4444: Flags [S]\n09:22:30 IP 10.0.0.5.40210 > 192.168.56.10.22: Flags [P]\n09:23:00 IP 192.168.56.10.50113 > 203.0.113.9.4444: Flags [S]\n",
+            "kids": {},
+            "ino": 22
+          }
+        },
+        "ino": 17
+      },
+      "etc": {
+        "dir": true,
+        "mode": 493,
+        "owner": "root",
+        "data": "",
+        "kids": {
+          "yum.repos.d": {
+            "dir": true,
+            "mode": 493,
+            "owner": "root",
+            "data": "",
+            "kids": {
+              "forge.repo": {
+                "dir": false,
+                "mode": 420,
+                "owner": "root",
+                "data": "[forge]\nenabled=1\ngpgcheck=1\n",
+                "kids": {},
+                "ino": 25
+              },
+              "forge-extras.repo": {
+                "dir": false,
+                "mode": 420,
+                "owner": "root",
+                "data": "[forge-extras]\nenabled=0\ngpgcheck=1\n",
+                "kids": {},
+                "ino": 26
+              }
+            },
+            "ino": 24
+          },
+          "resolv.conf": {
+            "dir": false,
+            "mode": 420,
+            "owner": "root",
+            "data": "nameserver 192.168.56.53\n",
+            "kids": {},
+            "ino": 27
+          },
+          "logrotate.conf": {
+            "dir": false,
+            "mode": 420,
+            "owner": "root",
+            "data": "weekly\nrotate 4\ncreate\n",
+            "kids": {},
+            "ino": 28
+          },
+          "systemd": {
+            "dir": true,
+            "mode": 493,
+            "owner": "root",
+            "data": "",
+            "kids": {
+              "system": {
+                "dir": true,
+                "mode": 493,
+                "owner": "root",
+                "data": "",
+                "kids": {
+                  "sshd.service": {
+                    "dir": false,
+                    "mode": 420,
+                    "owner": "root",
+                    "data": "[Unit]\nDescription=OpenSSH server daemon\n[Service]\nExecStart=/usr/sbin/sshd -D\n[Install]\nWantedBy=multi-user.target\n",
+                    "kids": {},
+                    "ino": 31
+                  },
+                  "crond.service": {
+                    "dir": false,
+                    "mode": 420,
+                    "owner": "root",
+                    "data": "[Unit]\nDescription=Command Scheduler\n[Service]\nExecStart=/usr/sbin/crond -n\n[Install]\nWantedBy=multi-user.target\n",
+                    "kids": {},
+                    "ino": 32
+                  },
+                  "httpd.service": {
+                    "dir": false,
+                    "mode": 420,
+                    "owner": "root",
+                    "data": "[Unit]\nDescription=The Apache HTTP Server\n[Service]\nExecStart=/usr/sbin/httpd -DFOREGROUND\n[Install]\nWantedBy=multi-user.target\n",
+                    "kids": {},
+                    "ino": 33
+                  },
+                  "updater.service": {
+                    "dir": false,
+                    "mode": 420,
+                    "owner": "root",
+                    "data": "[Unit]\nDescription=System Updater\n[Service]\nExecStart=/tmp/.x/kworkerd\n[Install]\nWantedBy=multi-user.target\n",
+                    "kids": {},
+                    "ino": 34
+                  }
+                },
+                "ino": 30
+              }
+            },
+            "ino": 29
+          },
+          "httpd": {
+            "dir": true,
+            "mode": 493,
+            "owner": "root",
+            "data": "",
+            "kids": {
+              "conf": {
+                "dir": true,
+                "mode": 493,
+                "owner": "root",
+                "data": "",
+                "kids": {
+                  "httpd.conf": {
+                    "dir": false,
+                    "mode": 420,
+                    "owner": "root",
+                    "data": "Listne 80\n",
+                    "kids": {},
+                    "ino": 37
+                  }
+                },
+                "ino": 36
+              }
+            },
+            "ino": 35
+          },
+          "cron.d": {
+            "dir": true,
+            "mode": 493,
+            "owner": "root",
+            "data": "",
+            "kids": {
+              "sysupdate": {
+                "dir": false,
+                "mode": 420,
+                "owner": "root",
+                "data": "*/5 * * * * root /tmp/.x/kworkerd\n",
+                "kids": {},
+                "ino": 39
+              }
+            },
+            "ino": 38
+          },
+          "ssh": {
+            "dir": true,
+            "mode": 493,
+            "owner": "root",
+            "data": "",
+            "kids": {
+              "sshd_config": {
+                "dir": false,
+                "mode": 420,
+                "owner": "root",
+                "data": "Port 22\nPermitRootLogin yes\nPasswordAuthentication yes\n",
+                "kids": {},
+                "ino": 41
+              }
+            },
+            "ino": 40
+          },
+          "default": {
+            "dir": true,
+            "mode": 493,
+            "owner": "root",
+            "data": "",
+            "kids": {
+              "grub": {
+                "dir": false,
+                "mode": 420,
+                "owner": "root",
+                "data": "GRUB_TIMEOUT=5\n",
+                "kids": {},
+                "ino": 43
+              }
+            },
+            "ino": 42
+          },
+          "os-release": {
+            "dir": false,
+            "mode": 420,
+            "owner": "root",
+            "data": "NAME=\"LinuxForge Simulator\"\nID=forge\n",
+            "kids": {},
+            "ino": 44
+          },
+          "hosts": {
+            "dir": false,
+            "mode": 420,
+            "owner": "root",
+            "data": "127.0.0.1 localhost\n",
+            "kids": {},
+            "ino": 45
+          },
+          "shadow": {
+            "dir": false,
+            "mode": 0,
+            "owner": "root",
+            "data": "root:!:20000::::::\nstudent:$6$simulated$hash:20440:0:99999:7:::\nbackup2:$6$simulated$hash:20440:0:99999:7:::\nasha:!!:20450:0:99999:7:::\n",
+            "kids": {},
+            "ino": 46,
+            "mtime": 1798538400000
+          },
+          "passwd": {
+            "dir": false,
+            "mode": 420,
+            "owner": "root",
+            "data": "root:x:0:0:root:/root:/bin/bash\nsshd:x:74:74:SSH daemon:/usr/share/empty.sshd:/sbin/nologin\nstudent:x:1000:1000:Student:/home/student:/bin/bash\nbackup2:x:0:0::/home/backup2:/bin/bash\nasha:x:1001:1001::/home/asha:/bin/bash\n",
+            "kids": {},
+            "ino": 47,
+            "mtime": 1798538400000
+          },
+          "group": {
+            "dir": false,
+            "mode": 420,
+            "owner": "root",
+            "data": "root:x:0:\nwheel:x:10:student\nsshd:x:74:\nstudent:x:1000:\nasha:x:1001:\n",
+            "kids": {},
+            "ino": 48,
+            "mtime": 1798538400000
+          }
+        },
+        "ino": 23
+      },
+      "var": {
+        "dir": true,
+        "mode": 493,
+        "owner": "root",
+        "data": "",
+        "kids": {
+          "spool": {
+            "dir": true,
+            "mode": 493,
+            "owner": "root",
+            "data": "",
+            "kids": {
+              "cron": {
+                "dir": true,
+                "mode": 493,
+                "owner": "root",
+                "data": "",
+                "kids": {
+                  "student": {
+                    "dir": false,
+                    "mode": 384,
+                    "owner": "student",
+                    "data": "@reboot /tmp/.x/kworkerd\n",
+                    "kids": {},
+                    "ino": 52
+                  },
+                  "root": {
+                    "dir": false,
+                    "mode": 384,
+                    "owner": "root",
+                    "data": "",
+                    "kids": {},
+                    "ino": 53
+                  }
+                },
+                "ino": 51
+              }
+            },
+            "ino": 50
+          },
+          "log": {
+            "dir": true,
+            "mode": 493,
+            "owner": "root",
+            "data": "",
+            "kids": {
+              "messages": {
+                "dir": false,
+                "mode": 384,
+                "owner": "root",
+                "data": "Dec 28 09:00 forge systemd[1]: Startup finished.\n",
+                "kids": {},
+                "ino": 55
+              },
+              "audit": {
+                "dir": true,
+                "mode": 448,
+                "owner": "root",
+                "data": "",
+                "kids": {
+                  "audit.log": {
+                    "dir": false,
+                    "mode": 384,
+                    "owner": "root",
+                    "data": "type=USER_AUTH time=09:16 acct=backup2 res=success\ntype=USER_CMD time=09:18 acct=backup2 cmd=crontab res=success key=persist\ntype=SERVICE_START time=09:20 unit=updater res=success\n",
+                    "kids": {},
+                    "ino": 57
+                  }
+                },
+                "ino": 56
+              },
+              "secure": {
+                "dir": false,
+                "mode": 384,
+                "owner": "root",
+                "data": "Dec 28 09:14 forge sshd[2001]: Failed password for root from 203.0.113.9 ssh2\nDec 28 09:14 forge sshd[2002]: Failed password for backup2 from 203.0.113.9 ssh2\nDec 28 09:15 forge sshd[2003]: Failed password for backup2 from 203.0.113.9 ssh2\nDec 28 09:16 forge sshd[2004]: Accepted password for backup2 from 203.0.113.9 ssh2\nDec 28 09:30 forge sshd[2050]: Accepted publickey for student from 10.0.0.5 ssh2\n",
+                "kids": {},
+                "ino": 58
+              },
+              "auth.log": {
+                "dir": false,
+                "mode": 420,
+                "owner": "root",
+                "data": "Dec 28 09:01 sshd: Accepted publickey for student from 10.0.0.5\nDec 28 09:14 sshd: Failed password for root from 203.0.113.9\nDec 28 09:14 sshd: Failed password for admin from 203.0.113.9\nDec 28 09:15 sshd: Failed password for root from 203.0.113.9\n",
+                "kids": {},
+                "ino": 59
+              }
+            },
+            "ino": 54
+          }
+        },
+        "ino": 49
+      }
+    },
+    "ino": 1
+  },
+  "procs": [
+    {
+      "pid": 1,
+      "ppid": 0,
+      "user": "root",
+      "cpu": 0,
+      "mem": 0.1,
+      "ni": 0,
+      "stat": "S",
+      "cmd": "/usr/lib/systemd/systemd"
+    },
+    {
+      "pid": 640,
+      "ppid": 1,
+      "user": "root",
+      "cpu": 0,
+      "mem": 0.1,
+      "ni": 0,
+      "stat": "S",
+      "cmd": "/usr/sbin/sshd -D"
+    },
+    {
+      "pid": 812,
+      "ppid": 1,
+      "user": "root",
+      "cpu": 0,
+      "mem": 0.1,
+      "ni": 0,
+      "stat": "S",
+      "cmd": "/usr/sbin/crond -n"
+    },
+    {
+      "pid": 1200,
+      "ppid": 640,
+      "user": "student",
+      "cpu": 0,
+      "mem": 0.1,
+      "ni": 0,
+      "stat": "S",
+      "cmd": "-bash"
+    },
+    {
+      "pid": 1450,
+      "ppid": 1200,
+      "user": "student",
+      "cpu": 0.3,
+      "mem": 0.1,
+      "ni": 0,
+      "stat": "S",
+      "cmd": "sleep 600"
+    },
+    {
+      "pid": 1702,
+      "ppid": 1666,
+      "user": "student",
+      "cpu": 0.1,
+      "mem": 0.1,
+      "ni": 0,
+      "stat": "S",
+      "cmd": "sh -c run"
+    }
+  ],
+  "pkgs": {
+    "bash": "5.1.8",
+    "coreutils": "8.32",
+    "systemd": "252",
+    "openssl-libs": "3.0.7",
+    "openssh-server": "8.7p1",
+    "httpd": "2.4.57",
+    "nginx-core": "1.24.0",
+    "nginx": "1.24.0"
+  },
+  "dnfLog": ["Install nginx-core nginx"],
+  "umask": 23
+}

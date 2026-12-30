@@ -1116,6 +1116,13 @@ summary:focus-visible {
 }
 
 @media (max-width: 760px) {
+  /* Keyboard shortcuts do not apply on a phone, and the text does not fit. */
+  .terminal-footer .kbd-hint {
+    display: none;
+  }
+  .quick-cmd {
+    white-space: nowrap;
+  }
   .topbar-center {
     display: none;
   }

@@ -1,0 +1,46 @@
+import { expect, type Page } from '@playwright/test';
+import { allLessons } from '../src/lessons';
+import { expectNoSidewaysScroll, test, type } from './helpers';
+
+/** Lessons whose task is done in the editor: the command that opens it and the line to add. */
+const editorTasks: Record<string, { open: string; line: string }> = {
+  'p05-edit': { open: 'sudo nano /etc/hosts', line: '10.0.0.20 web01' },
+  'p09-cron': { open: 'crontab -e', line: '30 2 * * * /usr/bin/date' },
+};
+
+async function editFile(page: Page, open: string, line: string) {
+  await type(page, open);
+  const editor = page.getByRole('textbox', { name: 'File editor' });
+  const before = await editor.inputValue();
+  // The editor must show the current file, so that saving keeps what was there.
+  expect(before).not.toBe('');
+  await editor.fill(`${before}${line}\n`);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+}
+
+// One learner working through the whole course in order, keeping the same lab throughout.
+test('every lesson and mission can be completed', async ({ page }) => {
+  await page.goto('./');
+  const status = page.locator('.lesson-header .status-pill');
+
+  for (const [i, lesson] of allLessons.entries()) {
+    await test.step(lesson.id, async () => {
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(lesson.title);
+      const editor = editorTasks[lesson.id];
+      if (editor) await editFile(page, editor.open, editor.line);
+      else await type(page, lesson.solution ?? lesson.hint);
+      if (lesson.quiz) await page.locator('.quiz-option').nth(lesson.quiz.answer).click();
+      await expect(status, lesson.id).toHaveText('✓ Completed');
+      await expectNoSidewaysScroll(page, lesson.id);
+      if (i < allLessons.length - 1) await page.getByRole('button', { name: 'Next →' }).click();
+    });
+  }
+
+  // Phase counts exist at every width; the progress bar is hidden on phones.
+  const phases = new Set(allLessons.map((l) => l.group)).size;
+  await expect(page.locator('.phase-count.all-done')).toHaveCount(phases);
+  await page.reload();
+  await expect(page.locator('.phase-count.all-done')).toHaveCount(phases);
+});
