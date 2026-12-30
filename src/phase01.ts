@@ -1,12 +1,6 @@
-import { get, type State } from './engine';
+import { fileText as data } from './check';
+import { get } from './core/filesystem';
 import type { Lesson } from './curriculum';
-const data = (s: State, p: string) => {
-  try {
-    return get(s, p).data;
-  } catch {
-    return '';
-  }
-};
 const group = 'Phase 01: getting started with RHEL';
 export const phase01: Lesson[] = [
   {

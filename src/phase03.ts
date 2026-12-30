@@ -1,12 +1,7 @@
-import { get, type State } from './engine';
+import type { State } from './core/types';
+import { nodeAt } from './check';
 import type { Lesson } from './curriculum';
-const at = (s: State, p: string, follow = true) => {
-  try {
-    return get(s, '~/' + p, follow);
-  } catch {
-    return undefined;
-  }
-};
+const at = (s: State, path: string, follow = true) => nodeAt(s, `~/${path}`, follow);
 const group = 'Phase 03: managing files';
 export const phase03: Lesson[] = [
   {
@@ -115,6 +110,7 @@ export const phase03: Lesson[] = [
       'find PATH -name "*.log": by name.',
       'find PATH -type f -size +100c: files over 100 bytes.',
       'find PATH -mmin -10: changed in the last 10 minutes.',
+      'find PATH -name "*.log" 2>/dev/null: hides the Permission denied messages for directories you may not read.',
     ],
     task: 'Find the .log files under /var and save the result into ~/found.txt.',
     hint: 'find /var -name "*.log" > ~/found.txt',

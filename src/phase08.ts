@@ -1,12 +1,6 @@
-import { get, type State } from './engine';
+import type { State } from './core/types';
+import { fileText as data } from './check';
 import type { Lesson } from './curriculum';
-const data = (s: State, p: string) => {
-  try {
-    return get(s, p).data;
-  } catch {
-    return '';
-  }
-};
 const proc = (s: State, pid: number) => s.procs?.find((p) => p.pid === pid);
 const group = 'Phase 08: processes';
 export const phase08: Lesson[] = [

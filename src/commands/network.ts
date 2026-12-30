@@ -1,11 +1,8 @@
-import type { Cmd, State } from './engine';
-type Conf = { addr: string; addr6: string; gw: string; dns: string };
-export type Net = { conf: Conf; live: Conf };
-type Api = {
-  read: (s: State, p: string) => string;
-  write: (s: State, p: string, d: string) => void;
-  root: () => boolean;
-};
+// Simulated networking. Nothing here touches a real network.
+import { read, write } from '../core/filesystem';
+import { isRoot } from '../core/permissions';
+import type { Cmd, NetConf, State } from '../core/types';
+
 const GW = '192.168.56.1',
   DNS = '192.168.56.2',
   zone = new Map([
@@ -13,13 +10,13 @@ const GW = '192.168.56.1',
     ['example.com', '198.51.100.10'],
     ['web01.lab', '192.168.56.20'],
   ]);
-const fields = new Map<string, keyof Conf>([
+const fields = new Map<string, keyof NetConf>([
   ['ipv4.addresses', 'addr'],
   ['ipv4.gateway', 'gw'],
   ['ipv4.dns', 'dns'],
   ['ipv6.addresses', 'addr6'],
 ]);
-export function netCommands({ read, write, root }: Api): Record<string, Cmd> {
+function build(): Record<string, Cmd> {
   const net = (s: State) => {
     const c = {
       addr: '192.168.56.10/24',
@@ -50,7 +47,9 @@ export function netCommands({ read, write, root }: Api): Record<string, Cmd> {
     let ip;
     try {
       ip = lookup(s, h);
-    } catch {}
+    } catch {
+      // An unreachable DNS server reads the same as an unknown name.
+    }
     if (!ip) throw `${h}: Name or service not known`;
     return ip;
   };
@@ -64,7 +63,7 @@ export function netCommands({ read, write, root }: Api): Record<string, Cmd> {
   const ss: Cmd = (s, [fl = '']) => {
     const t = fl.includes('t'),
       u = fl.includes('u'),
-      p = fl.includes('p') && root(),
+      p = fl.includes('p') && isRoot(s),
       listen = fl.includes('l');
     const all: [string, string, string, boolean][] = listen
       ? [
@@ -112,7 +111,7 @@ export function netCommands({ read, write, root }: Api): Record<string, Cmd> {
       if (obj !== 'con' && obj !== 'connection')
         throw 'supported: nmcli device, nmcli con show|mod|up';
       if (verb === 'show') return [...fields].map(([k, f]) => `${k}: ${n.conf[f]}\n`).join('');
-      if (!root()) throw 'Error: Insufficient privileges.';
+      if (!isRoot(s)) throw 'Error: Insufficient privileges.';
       if (name !== 'ens3') throw `unknown connection '${name}'`;
       if (verb === 'mod') {
         const f = fields.get(key);
@@ -189,3 +188,5 @@ export function netCommands({ read, write, root }: Api): Record<string, Cmd> {
     },
   };
 }
+
+export const netCommands = build();

@@ -1,11 +1,9 @@
-import type { Cmd, Node, State } from './engine';
-type Api = {
-  read: (s: State, p: string) => string;
-  get: (s: State, p: string) => Node;
-  append: (s: State, p: string, d: string) => void;
-  root: () => boolean;
-};
-export function logCommands({ read, get, append, root }: Api): Record<string, Cmd> {
+// awk, the system log tools and the audit tools.
+import { get, read, write } from '../core/filesystem';
+import { asRoot, isRoot } from '../core/permissions';
+import type { Cmd, State } from '../core/types';
+
+function build(): Record<string, Cmd> {
   const audit = (s: State) => read(s, '/var/log/audit/audit.log').split('\n').filter(Boolean);
   return {
     awk: (s, a, stdin) => {
@@ -53,7 +51,8 @@ export function logCommands({ read, get, append, root }: Api): Record<string, Cm
       if (!tag || !a.length) throw 'usage: logger [-t TAG] MESSAGE';
       const line = `${new Date().toTimeString().slice(0, 8)} forge ${tag}: ${a.join(' ')}`;
       s.journal!.push({ u: tag, t: line });
-      append(s, '/var/log/messages', line + '\n');
+      // The logging service writes the file, so the user needs no permission on it.
+      asRoot(s, () => write(s, '/var/log/messages', line + '\n', true));
       return '';
     },
     dmesg: () =>
@@ -74,7 +73,7 @@ export function logCommands({ read, get, append, root }: Api): Record<string, Cm
       return 'Simulated summary by event type\n' + [...n].map(([t, c]) => `${c}  ${t}\n`).join('');
     },
     logrotate: (s, a) => {
-      if (!root()) throw 'Permission denied';
+      if (!isRoot(s)) throw 'Permission denied';
       if (a.join(' ') !== '-f /etc/logrotate.conf')
         throw 'supported: logrotate -f /etc/logrotate.conf';
       const kids = get(s, '/var/log').kids,
@@ -83,7 +82,10 @@ export function logCommands({ read, get, append, root }: Api): Record<string, Cm
         if (kids[`messages.${i}`]) kids[`messages.${i + 1}`] = kids[`messages.${i}`];
       kids['messages.1'] = { ...cur, ino: undefined };
       cur.data = '';
+      cur.mtime = Date.now();
       return '';
     },
   };
 }
+
+export const logCommands = build();

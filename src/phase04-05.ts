@@ -1,12 +1,7 @@
-import { get, type State } from './engine';
+import type { State } from './core/types';
+import { fileText } from './check';
 import type { Lesson } from './curriculum';
-const data = (s: State, p: string) => {
-  try {
-    return get(s, '~/' + p).data;
-  } catch {
-    return '';
-  }
-};
+const data = (s: State, path: string) => fileText(s, `~/${path}`);
 const help = 'Phase 04: getting help',
   text = 'Phase 05: working with text';
 export const phase04_05: Lesson[] = [

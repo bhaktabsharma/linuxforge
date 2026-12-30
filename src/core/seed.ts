@@ -1,0 +1,176 @@
+// The starting state of the lab, and upgrades for labs saved by older versions.
+import { seedJournal, seedServices, unitFiles } from '../commands/services';
+import { sha256 } from '../sha256';
+import { dirNode, fileNode, HOME, SEED_TIME } from './filesystem';
+import type { Node, State } from './types';
+
+/** Raise this whenever seeded files are added. */
+export const VERSION = 15;
+
+const template = (): State => ({
+  v: VERSION,
+  services: seedServices(),
+  journal: seedJournal(),
+  cwd: [...HOME],
+  history: [],
+  status: 0,
+  vars: Object.fromEntries(
+    Object.entries({
+      HOME: '/home/student',
+      USER: 'student',
+      SHELL: '/bin/bash',
+      PATH: '/usr/local/bin:/usr/bin',
+    }).map(([k, v]) => [k, { v, x: true }])
+  ),
+  root: dirNode('root', 0o755, {
+    home: dirNode('root', 0o755, {
+      student: dirNode('student', 0o755, {
+        '.ssh': dirNode('student', 0o755, {
+          backup_key: fileNode('SIMULATED PRIVATE KEY\n', 'student', 0o644),
+        }),
+      }),
+    }),
+    usr: dirNode('root', 0o755, {
+      bin: dirNode('root', 0o755, {
+        passwd: fileNode('', 'root', 0o4755),
+        ls: fileNode('ELF coreutils ls (unexpected change)\n', 'root', 0o755),
+      }),
+      local: dirNode('root', 0o755, {
+        bin: dirNode('root', 0o755, { 'backup-tool': fileNode('#!/bin/sh\n', 'root', 0o4755) }),
+      }),
+    }),
+    dev: dirNode('root', 0o755, {
+      null: { ...fileNode('', 'root', 0o666), device: true },
+    }),
+    tmp: dirNode('root', 0o1777, {
+      '.x': dirNode('student', 0o755, {
+        kworkerd: fileNode('#!/bin/sh\n# simulated\n', 'student', 0o755),
+      }),
+    }),
+    srv: dirNode('root', 0o755, {
+      data: dirNode('root', 0o755, {
+        'customers.csv': fileNode('id,name\n1,Asha\n2,Ravi\n', 'root'),
+        'config.ini': fileNode('mode=production\ndebug=true\n', 'root'),
+        SHA256SUMS: fileNode(
+          `${sha256('id,name\n1,Asha\n2,Ravi\n')}  customers.csv\n${sha256('mode=production\ndebug=false\n')}  config.ini\n`,
+          'root'
+        ),
+      }),
+      'capture.pcap': fileNode(
+        [
+          '09:21:00 IP 192.168.56.10.50111 > 203.0.113.9.4444: Flags [S]',
+          '09:21:12 IP 192.168.56.10.41000 > 192.168.56.2.53: A? example.com',
+          '09:22:00 IP 192.168.56.10.50112 > 203.0.113.9.4444: Flags [S]',
+          '09:22:30 IP 10.0.0.5.40210 > 192.168.56.10.22: Flags [P]',
+          '09:23:00 IP 192.168.56.10.50113 > 203.0.113.9.4444: Flags [S]',
+        ].join('\n') + '\n',
+        'root'
+      ),
+    }),
+    etc: dirNode('root', 0o755, {
+      'yum.repos.d': dirNode('root', 0o755, {
+        'forge.repo': fileNode('[forge]\nenabled=1\ngpgcheck=1\n', 'root'),
+        'forge-extras.repo': fileNode('[forge-extras]\nenabled=0\ngpgcheck=1\n', 'root'),
+      }),
+      'resolv.conf': fileNode('nameserver 192.168.56.53\n', 'root'),
+      'logrotate.conf': fileNode('weekly\nrotate 4\ncreate\n', 'root'),
+      systemd: dirNode('root', 0o755, {
+        system: dirNode(
+          'root',
+          0o755,
+          Object.fromEntries(unitFiles().map(([n, t]) => [n, fileNode(t, 'root')]))
+        ),
+      }),
+      httpd: dirNode('root', 0o755, {
+        conf: dirNode('root', 0o755, { 'httpd.conf': fileNode('Listne 80\n', 'root') }),
+      }),
+      'cron.d': dirNode('root', 0o755, {
+        sysupdate: fileNode('*/5 * * * * root /tmp/.x/kworkerd\n', 'root'),
+      }),
+      ssh: dirNode('root', 0o755, {
+        sshd_config: fileNode('Port 22\nPermitRootLogin yes\nPasswordAuthentication yes\n', 'root'),
+      }),
+      default: dirNode('root', 0o755, { grub: fileNode('GRUB_TIMEOUT=5\n', 'root') }),
+      'os-release': fileNode('NAME="LinuxForge Simulator"\nID=forge\n', 'root'),
+      hosts: fileNode('127.0.0.1 localhost\n', 'root'),
+      shadow: fileNode(
+        'root:!:20000::::::\nstudent:$6$simulated$hash:20440:0:99999:7:::\nbackup2:$6$simulated$hash:20440:0:99999:7:::\n',
+        'root',
+        0
+      ),
+      passwd: fileNode(
+        'root:x:0:0:root:/root:/bin/bash\nsshd:x:74:74:SSH daemon:/usr/share/empty.sshd:/sbin/nologin\nstudent:x:1000:1000:Student:/home/student:/bin/bash\nbackup2:x:0:0::/home/backup2:/bin/bash\n',
+        'root'
+      ),
+      group: fileNode('root:x:0:\nwheel:x:10:student\nsshd:x:74:\nstudent:x:1000:\n', 'root'),
+    }),
+    var: dirNode('root', 0o755, {
+      spool: dirNode('root', 0o755, {
+        cron: dirNode('root', 0o755, {
+          student: fileNode('@reboot /tmp/.x/kworkerd\n', 'student', 0o600),
+          root: fileNode('', 'root', 0o600),
+        }),
+      }),
+      log: dirNode('root', 0o755, {
+        messages: fileNode('Dec 28 09:00 forge systemd[1]: Startup finished.\n', 'root', 0o600),
+        audit: dirNode('root', 0o700, {
+          'audit.log': fileNode(
+            'type=USER_AUTH time=09:16 acct=backup2 res=success\ntype=USER_CMD time=09:18 acct=backup2 cmd=crontab res=success key=persist\ntype=SERVICE_START time=09:20 unit=updater res=success\n',
+            'root',
+            0o600
+          ),
+        }),
+        secure: fileNode(
+          [
+            '14 forge sshd[2001]: Failed password for root',
+            '14 forge sshd[2002]: Failed password for backup2',
+            '15 forge sshd[2003]: Failed password for backup2',
+            '16 forge sshd[2004]: Accepted password for backup2',
+          ]
+            .map((x) => `Dec 28 09:${x} from 203.0.113.9 ssh2\n`)
+            .join('') +
+            'Dec 28 09:30 forge sshd[2050]: Accepted publickey for student from 10.0.0.5 ssh2\n',
+          'root',
+          0o600
+        ),
+        'auth.log': fileNode(
+          [
+            'Dec 28 09:01 sshd: Accepted publickey for student from 10.0.0.5',
+            'Dec 28 09:14 sshd: Failed password for root from 203.0.113.9',
+            'Dec 28 09:14 sshd: Failed password for admin from 203.0.113.9',
+            'Dec 28 09:15 sshd: Failed password for root from 203.0.113.9',
+          ].join('\n') + '\n',
+          'root'
+        ),
+      }),
+    }),
+  }),
+});
+
+function stamp(n: Node) {
+  n.mtime = SEED_TIME;
+  Object.values(n.kids).forEach(stamp);
+}
+
+export function initial(): State {
+  const s = template();
+  stamp(s.root);
+  return s;
+}
+
+/** Add seeded entries that are missing, without touching anything already there. */
+function addMissing(seeded: Node, saved: Node) {
+  for (const [name, child] of Object.entries(seeded.kids)) {
+    if (!Object.hasOwn(saved.kids, name)) saved.kids[name] = child;
+    else if (child.dir && saved.kids[name].dir) addMissing(child, saved.kids[name]);
+  }
+}
+
+export function upgrade(s: State) {
+  if (s.v === VERSION) return;
+  const fresh = initial();
+  addMissing(fresh.root, s.root);
+  s.services ??= fresh.services;
+  s.journal ??= fresh.journal;
+  s.v = VERSION;
+}

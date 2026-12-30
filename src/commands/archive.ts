@@ -1,23 +1,30 @@
-import type { Cmd, Node, State } from './engine';
-import { sha256 } from './sha256';
+// Archives, compression, checksums and scp. Archive formats are simulated.
+import { get, read, write } from '../core/filesystem';
+import { can } from '../core/permissions';
+import { warn } from '../core/report';
+import type { Cmd, State } from '../core/types';
+import { sha256 } from '../sha256';
+import { fileCommands } from './files';
+import { sshCommands } from './ssh';
+
 type Entry = { p: string; d?: boolean; x?: string; m: number };
-type Api = {
-  read: (s: State, p: string) => string;
-  write: (s: State, p: string, d: string) => void;
-  get: (s: State, p: string, follow?: boolean) => Node;
-  run: (s: State, name: string, args: string[]) => string;
-};
-export function archiveCommands({ read, write, get, run }: Api): Record<string, Cmd> {
-  const collect = (s: State, path: string, name: string): Entry[] => {
-    const n = get(s, path, false);
-    if (n.link !== undefined) return [];
-    return n.dir
-      ? [
-          { p: name, d: true, m: n.mode },
-          ...Object.keys(n.kids).flatMap((k) => collect(s, `${path}/${k}`, `${name}/${k}`)),
-        ]
-      : [{ p: name, x: read(s, path), m: n.mode }];
-  };
+
+/** Gather a tree for an archive, skipping (and reporting) what cannot be read. */
+function collect(s: State, path: string, name: string, status: number): Entry[] {
+  const n = get(s, path, false);
+  if (n.link !== undefined) return [];
+  if (!can(s, n, 4) || (n.dir && !can(s, n, 1))) {
+    warn(s, `${path}: Cannot open: Permission denied`, status);
+    return [];
+  }
+  if (!n.dir) return [{ p: name, x: n.data, m: n.mode }];
+  return [
+    { p: name, d: true, m: n.mode },
+    ...Object.keys(n.kids).flatMap((k) => collect(s, `${path}/${k}`, `${name}/${k}`, status)),
+  ];
+}
+
+function build(): Record<string, Cmd> {
   const load = (text: string, magic: string): Entry[] => {
     if (!text.startsWith(magic + '\n'))
       throw `this does not look like a ${magic.toLowerCase()} archive`;
@@ -27,7 +34,7 @@ export function archiveCommands({ read, write, get, run }: Api): Record<string, 
     for (const e of list) {
       if (e.p.split('/').includes('..')) throw `refusing unsafe path ${e.p}`;
       const to = base + e.p;
-      if (e.d) run(s, 'mkdir', ['-p', to]);
+      if (e.d) fileCommands.mkdir(s, ['-p', to], '');
       else {
         write(s, to, e.x!);
         get(s, to).mode = e.m;
@@ -39,7 +46,7 @@ export function archiveCommands({ read, write, get, run }: Api): Record<string, 
     (s, [f]) => {
       if (!f) throw 'missing file';
       write(s, f + ext, magic + '\n' + read(s, f));
-      run(s, 'rm', [f]);
+      fileCommands.rm(s, ['--', f], '');
       return '';
     },
     (s, [f]) => {
@@ -47,7 +54,7 @@ export function archiveCommands({ read, write, get, run }: Api): Record<string, 
       const d = read(s, f);
       if (!d.startsWith(magic + '\n')) throw 'not in the expected format';
       write(s, f.slice(0, -ext.length), d.slice(magic.length + 1));
-      run(s, 'rm', [f]);
+      fileCommands.rm(s, ['--', f], '');
       return '';
     },
   ];
@@ -73,7 +80,7 @@ export function archiveCommands({ read, write, get, run }: Api): Record<string, 
       if (mode[0] === 'c') {
         if (!rest.length) throw 'refusing to create an empty archive';
         const list = rest.flatMap((p) =>
-          collect(s, p.startsWith('/') ? p : base + p, p.replace(/^\/+|\/+$/g, ''))
+          collect(s, p.startsWith('/') ? p : base + p, p.replace(/^\/+|\/+$/g, ''), 2)
         );
         write(s, file, (z ? 'GZ\n' : '') + 'TAR\n' + JSON.stringify(list));
         return fl.includes('v') ? names(list) : '';
@@ -91,7 +98,7 @@ export function archiveCommands({ read, write, get, run }: Api): Record<string, 
         [out, ...paths] = deep ? a.slice(1) : a;
       if (!paths.length) throw 'usage: zip [-r] ARCHIVE PATH...';
       const list = paths.flatMap((p) => {
-        const l = collect(s, p, p.replace(/^\/+|\/+$/g, ''));
+        const l = collect(s, p, p.replace(/^\/+|\/+$/g, ''), 1);
         return deep ? l : l.slice(0, 1);
       });
       write(s, out, 'ZIP\n' + JSON.stringify(list));
@@ -100,7 +107,7 @@ export function archiveCommands({ read, write, get, run }: Api): Record<string, 
     unzip: (s, [file, flag, dir]) => {
       if (!file || (flag && (flag !== '-d' || !dir))) throw 'usage: unzip ARCHIVE [-d DIR]';
       const list = load(read(s, file), 'ZIP');
-      if (dir) run(s, 'mkdir', ['-p', dir]);
+      if (dir) fileCommands.mkdir(s, ['-p', dir], '');
       unpack(s, list, dir ? dir + '/' : '');
       return names(list);
     },
@@ -114,7 +121,9 @@ export function archiveCommands({ read, write, get, run }: Api): Record<string, 
             let ok = false;
             try {
               ok = sha256(read(s, f)) === h;
-            } catch {}
+            } catch {
+              // A file that cannot be read counts as FAILED.
+            }
             if (!ok) s.exit = 1;
             return `${f}: ${ok ? 'OK' : 'FAILED'}\n`;
           })
@@ -128,7 +137,7 @@ export function archiveCommands({ read, write, get, run }: Api): Record<string, 
         up = dst.match(re),
         down = src.match(re);
       if (!!up === !!down) throw 'one side must be user@host:path';
-      run(s, 'ssh', [(up ?? down)![1]]);
+      sshCommands.ssh(s, [(up ?? down)![1]], '');
       const files = (s.remoteFiles ??= {}),
         base = (p: string) => p.split('/').pop()!;
       if (up) {
@@ -140,9 +149,13 @@ export function archiveCommands({ read, write, get, run }: Api): Record<string, 
       let to = dst;
       try {
         if (get(s, dst).dir) to = `${dst}/${base(down![2])}`;
-      } catch {}
+      } catch {
+        // The destination does not exist yet: it names the new file.
+      }
       write(s, to, data);
       return '';
     },
   };
 }
+
+export const archiveCommands = build();

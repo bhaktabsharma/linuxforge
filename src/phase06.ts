@@ -1,12 +1,6 @@
-import { get, type State } from './engine';
+import type { State } from './core/types';
+import { fileText as data } from './check';
 import type { Lesson } from './curriculum';
-const data = (s: State, p: string) => {
-  try {
-    return get(s, p).data;
-  } catch {
-    return '';
-  }
-};
 const row = (s: State, f: string, n: string) =>
   data(s, '/etc/' + f)
     .split('\n')

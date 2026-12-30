@@ -1,46 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { initial, run, get, complete as tab, relink, upgrade, save, type State } from './engine';
-import { missions } from './missions';
-import { lessons, type Lesson } from './curriculum';
-import { phase01 } from './phase01';
-import { phase02 } from './phase02';
-import { phase03 } from './phase03';
-import { phase04_05 } from './phase04-05';
-import { phase05 } from './phase05';
-import { phase06 } from './phase06';
-import { phase07 } from './phase07';
-import { phase08 } from './phase08';
-import { phase09 } from './phase09';
-import { phase10 } from './phase10';
-import { phase11 } from './phase11';
-import { phase12 } from './phase12';
-import { phase13 } from './phase13';
-import { phase14 } from './phase14';
+import type { Chunk } from './engine';
+import { allLessons as items, parseCommandEntry, type Lesson } from './lessons';
 import './style.css';
-
-const items: Lesson[] = [
-  ...lessons,
-  ...phase01,
-  ...phase02,
-  ...phase03,
-  ...phase04_05,
-  ...phase05,
-  ...phase06,
-  ...phase07,
-  ...phase08,
-  ...phase09,
-  ...phase10,
-  ...phase11,
-  ...phase12,
-  ...phase13,
-  ...phase14,
-  ...missions.map((m) => ({ ...m, group: 'Practice missions', text: [m.learn] })),
-];
 
 const groups = [...new Set(items.map((x) => x.group))];
 const KEY = 'linuxforge-v1';
 const THEME_KEY = 'linuxforge-theme';
+
+/** A piece of the terminal log: a typed command, its output or an error. */
+type Entry = { kind: 'cmd' | Chunk['stream']; text: string };
+const note = (text: string): Entry => ({ kind: 'out', text });
 
 function load(): { state: State; done: string[] } {
   try {
@@ -118,23 +89,14 @@ function PermCalc({ onInsert }: { onInsert: (cmd: string) => void }) {
   );
 }
 
-function parseCommandEntry(raw: string): { cmd: string; desc: string } {
-  const idx = raw.indexOf(':');
-  if (idx === -1) return { cmd: raw, desc: '' };
-  return {
-    cmd: raw.slice(0, idx).trim(),
-    desc: raw.slice(idx + 1).trim(),
-  };
-}
-
 function App() {
   const [data, setData] = useState(load);
   const [at, setAt] = useState(0);
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [line, setLine] = useState('');
-  const [log, setLog] = useState(
-    'Simulated Linux terminal. Type help to see supported commands.\n'
-  );
+  const [log, setLog] = useState<Entry[]>([
+    note('Simulated Linux terminal. Type help to see supported commands.\n'),
+  ]);
   const [hist, setHist] = useState<string[]>([]);
   const [pos, setPos] = useState(0);
   const [theme, setTheme] = useState<'dark' | 'light'>(loadTheme);
@@ -177,7 +139,7 @@ function App() {
 
   const complete = (x: Lesson) =>
     data.done.includes(x.id) && (!x.quiz || data.done.includes('q:' + x.id));
-  const completedCount = useMemo(() => items.filter(complete).length, [data.done]);
+  const completedCount = items.filter(complete).length;
   const progressPct = Math.round((completedCount / items.length) * 100);
 
   const add = (ids: string[]) =>
@@ -190,25 +152,29 @@ function App() {
     setTimeout(() => inputRef.current?.focus(), 0);
   }
 
+  /** Show a command line, with its prompt, followed by what it printed. */
+  function echoCommand(command: string, output: Entry[]) {
+    setLog((prev) => {
+      // A file without a final newline must not glue the next prompt to its last line.
+      const gap = prev.length && !prev[prev.length - 1].text.endsWith('\n') ? [note('\n')] : [];
+      return [...prev, ...gap, { kind: 'cmd', text: `${prompt} ${command}\n` }, ...output];
+    });
+  }
+
   function runCommand(cmdText: string) {
     const trimmed = cmdText;
     if (trimmed === 'clear') {
-      setLog('');
+      setLog([]);
     } else {
       const r = run(data.state, trimmed);
       const { edit, ...state } = r.state;
       setData((d) => ({ ...d, state }));
-      if (edit) {
-        let text = '';
-        try {
-          text = get(state, edit.path).data;
-        } catch {
-          // new file
-        }
-        setEd({ ...edit, text, saved: text, msg: '' });
-      }
+      if (edit) setEd({ ...edit, saved: edit.text, msg: '' });
       add(items.filter((x) => x.check(state)).map((x) => x.id));
-      setLog((prev) => prev + `${prompt} ${trimmed}\n${r.output}`);
+      echoCommand(
+        trimmed,
+        r.chunks.map(({ stream, text }) => ({ kind: stream, text }))
+      );
     }
   }
 
@@ -353,7 +319,7 @@ function App() {
             onClick={() => {
               setEd(null);
               setData((d) => ({ ...d, state: initial() }));
-              setLog('Lab files reset. Progress kept.\n');
+              setLog([note('Lab files reset. Progress kept.\n')]);
             }}
           >
             Reset lab files
@@ -526,13 +492,16 @@ function App() {
               <summary className="hint-summary">Show hint</summary>
               <div className="hint-box">
                 <code className="hint-code">{m.hint}</code>
-                <button
-                  type="button"
-                  className="insert-btn"
-                  onClick={() => insertIntoTerminal(m.hint)}
-                >
-                  Try
-                </button>
+                {/* A lesson with a solution has a hint in prose, which cannot be run. */}
+                {!m.solution && (
+                  <button
+                    type="button"
+                    className="insert-btn"
+                    onClick={() => insertIntoTerminal(m.hint)}
+                  >
+                    Try
+                  </button>
+                )}
               </div>
             </details>
           </div>
@@ -650,7 +619,7 @@ function App() {
                   <button type="button" className="chrome-btn" onClick={() => runCommand('help')}>
                     Help
                   </button>
-                  <button type="button" className="chrome-btn" onClick={() => setLog('')}>
+                  <button type="button" className="chrome-btn" onClick={() => setLog([])}>
                     Clear
                   </button>
                 </div>
@@ -658,23 +627,14 @@ function App() {
 
               <div className="terminal-body mono" onClick={() => inputRef.current?.focus()}>
                 <pre className="terminal-log" aria-live="polite">
-                  {log.split('\n').map((l, idx) => {
-                    const isCmd = l.startsWith('student@forge:');
-                    const isErr =
-                      !isCmd &&
-                      (l.includes('No such file') ||
-                        l.includes('Permission denied') ||
-                        l.includes('command not found') ||
-                        l.includes('Not saved'));
-                    return (
-                      <div
-                        key={idx}
-                        className={isCmd ? 'term-line-cmd' : isErr ? 'term-line-err' : undefined}
-                      >
-                        {l}
-                      </div>
-                    );
-                  })}
+                  {log.map((entry, i) => (
+                    <span
+                      key={i}
+                      className={entry.kind === 'out' ? undefined : `term-line-${entry.kind}`}
+                    >
+                      {entry.text}
+                    </span>
+                  ))}
                 </pre>
 
                 <label className="terminal-input-row">
@@ -694,13 +654,11 @@ function App() {
                         e.preventDefault();
                         const c = tab(data.state, line);
                         setLine(c.line);
-                        if (c.list.length) {
-                          setLog((prev) => prev + `${prompt} ${line}\n${c.list.join('  ')}\n`);
-                        }
+                        if (c.list.length) echoCommand(line, [note(`${c.list.join('  ')}\n`)]);
                       }
                       if (e.ctrlKey && e.key === 'l') {
                         e.preventDefault();
-                        setLog('');
+                        setLog([]);
                       }
                       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                         e.preventDefault();

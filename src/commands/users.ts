@@ -1,12 +1,10 @@
-import type { Cmd, Node, State } from './engine';
-import { parse } from './text';
-type Api = {
-  read: (s: State, p: string) => string;
-  write: (s: State, p: string, d: string) => void;
-  get: (s: State, p: string) => Node;
-  root: () => boolean;
-};
-export function userCommands({ read, write, get, root }: Api): Record<string, Cmd> {
+// Users and groups. /etc/passwd, /etc/group and /etc/shadow are the source of truth.
+import { parseArgs } from '../core/args';
+import { detach, dirNode, get, read, write } from '../core/filesystem';
+import { currentUser, isRoot } from '../core/permissions';
+import type { Cmd, State } from '../core/types';
+
+function build(): Record<string, Cmd> {
   const rows = (s: State, f: string) =>
     read(s, '/etc/' + f)
       .split('\n')
@@ -14,7 +12,6 @@ export function userCommands({ read, write, get, root }: Api): Record<string, Cm
       .map((l) => l.split(':'));
   const put = (s: State, f: string, r: string[][]) =>
     write(s, '/etc/' + f, r.map((x) => x.join(':') + '\n').join(''));
-  const me = () => (root() ? 'root' : 'student');
   const user = (s: State, n: string) => {
     const u = rows(s, 'passwd').find((r) => r[0] === n);
     if (!u) throw `user '${n}' does not exist`;
@@ -31,7 +28,7 @@ export function userCommands({ read, write, get, root }: Api): Record<string, Cm
   const admin =
     (fn: Cmd): Cmd =>
     (s, a, i) => {
-      if (!root()) throw 'Permission denied';
+      if (!isRoot(s)) throw 'Permission denied';
       return fn(s, a, i);
     };
   const valid = (n = '') => {
@@ -80,14 +77,14 @@ export function userCommands({ read, write, get, root }: Api): Record<string, Cm
     return id;
   };
   return {
-    id: (s, [n = me()]) => {
+    id: (s, [n = currentUser(s)]) => {
       const u = user(s, n),
         g = groupsOf(s, n),
         tag = (x: string[]) => `${x[2]}(${x[0]})`;
       return `uid=${u[2]}(${n}) gid=${g[0] ? tag(g[0]) : u[3]} groups=${g.map(tag).join(',')}\n`;
     },
     groups: (s, [n]) => {
-      const l = groupsOf(s, n ?? me())
+      const l = groupsOf(s, n ?? currentUser(s))
         .map((x) => x[0])
         .join(' ');
       return n ? `${n} : ${l}\n` : l + '\n';
@@ -131,7 +128,7 @@ export function userCommands({ read, write, get, root }: Api): Record<string, Cm
       const {
         o,
         files: [name],
-      } = parse(a, '', 'Gsc');
+      } = parseArgs(a, '', 'Gsc');
       valid(name);
       const p = rows(s, 'passwd'),
         extra = o.G?.split(',') ?? [];
@@ -142,14 +139,15 @@ export function userCommands({ read, write, get, root }: Api): Record<string, Cm
       put(s, 'passwd', p);
       shadow(s, name, () => {});
       members(s, extra, name, false);
-      get(s, '/home').kids[name] = { dir: true, mode: 0o700, owner: name, data: '', kids: {} };
+      // An existing home directory is kept, never replaced.
+      get(s, '/home').kids[name] ??= { ...dirNode(name, 0o700), mtime: Date.now() };
       return '';
     }),
     usermod: admin((s, a) => {
       const {
         o,
         files: [name],
-      } = parse(a, 'aLU', 'Gs');
+      } = parseArgs(a, 'aLU', 'Gs');
       user(s, name);
       if ('G' in o) members(s, o.G.split(','), name, !('a' in o));
       if (o.s) {
@@ -165,7 +163,7 @@ export function userCommands({ read, write, get, root }: Api): Record<string, Cm
       const {
           o,
           files: [name],
-        } = parse(a, 'r', ''),
+        } = parseArgs(a, 'r', ''),
         u = user(s, name);
       if (u[2] === '0' || name === 'student') throw `user ${name} is currently used by a process`;
       members(s, [], name, true);
@@ -180,14 +178,14 @@ export function userCommands({ read, write, get, root }: Api): Record<string, Cm
         'group',
         rows(s, 'group').filter((r) => !(r[0] === name && r[2] === u[3] && !r[3]))
       );
-      if ('r' in o) delete get(s, '/home').kids[name];
+      if ('r' in o) detach(get(s, '/home'), name);
       return '';
     }),
     passwd: admin((s, a) => {
       const {
         o,
-        files: [name = me()],
-      } = parse(a, 'lu', '');
+        files: [name = currentUser(s)],
+      } = parseArgs(a, 'lu', '');
       if ('l' in o) {
         lock(s, name, true);
         return '';
@@ -205,7 +203,7 @@ export function userCommands({ read, write, get, root }: Api): Record<string, Cm
       const {
         o,
         files: [name],
-      } = parse(a, 'l', 'M');
+      } = parseArgs(a, 'l', 'M');
       if ('M' in o) {
         if (!/^\d+$/.test(o.M)) throw 'invalid number of days';
         shadow(s, name, (r) => {
@@ -221,3 +219,5 @@ export function userCommands({ read, write, get, root }: Api): Record<string, Cm
     }),
   };
 }
+
+export const userCommands = build();

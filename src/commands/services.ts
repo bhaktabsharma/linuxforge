@@ -1,8 +1,9 @@
-import type { Cmd, Node, State } from './engine';
+// systemctl, journalctl and crontab. Unit files are the source of truth.
+import { get, read, write } from '../core/filesystem';
+import { isRoot } from '../core/permissions';
+import type { Cmd, Log, State, Svc } from '../core/types';
 import { seed as seedProcs } from './processes';
 import { checkSshd } from './ssh';
-export type Svc = { active: string; enabled: boolean };
-export type Log = { u: string; t: string };
 export const unitFiles = () =>
   Object.entries({
     sshd: ['OpenSSH server daemon', '/usr/sbin/sshd -D'],
@@ -29,17 +30,11 @@ export const seedJournal = (): Log[] =>
     ['httpd', "09:00:02 forge systemd[1]: httpd.service: Failed with result 'exit-code'."],
     ['updater', '09:20:11 forge systemd[1]: Started System Updater.'],
   ].map(([u, t]) => ({ u, t }));
-type Api = {
-  read: (s: State, p: string) => string;
-  write: (s: State, p: string, d: string) => void;
-  get: (s: State, p: string) => Node;
-  root: () => boolean;
-};
-export function serviceCommands({ read, write, get, root }: Api): Record<string, Cmd> {
+function build(): Record<string, Cmd> {
   const unit = (s: State, raw = '') => {
     const name = raw.replace(/\.service$/, '');
     if (!/^[\w-]+$/.test(name)) throw 'unit name required';
-    let text = '';
+    let text: string;
     try {
       text = read(s, `/etc/systemd/system/${name}.service`);
     } catch {
@@ -113,7 +108,7 @@ export function serviceCommands({ read, write, get, root }: Api): Record<string,
       if (verb === 'is-enabled') return on + '\n';
       if (!['start', 'stop', 'restart', 'enable', 'disable'].includes(verb))
         throw `unsupported action ${verb}`;
-      if (!root()) throw 'Interactive authentication required.';
+      if (!isRoot(s)) throw 'Interactive authentication required.';
       if (verb === 'enable' || verb === 'disable') {
         u.state.enabled = verb === 'enable';
         if (now) (u.state.enabled ? start : stop)(s, u);
@@ -135,27 +130,30 @@ export function serviceCommands({ read, write, get, root }: Api): Record<string,
         .join('');
     },
     crontab: (s, a, stdin) => {
-      let user = root() ? 'root' : 'student';
+      let user = isRoot(s) ? 'root' : 'student';
       if (a[0] === '-u') {
-        if (!root()) throw 'must be privileged to use -u';
+        if (!isRoot(s)) throw 'must be privileged to use -u';
         user = a[1] ?? '';
         a = a.slice(2);
       }
       if (!/^[a-z_][\w-]*$/.test(user)) throw 'invalid user';
       const path = `/var/spool/cron/${user}`,
         op = a[0];
-      if (op === '-l') {
-        let t = '';
+      const current = () => {
         try {
-          t = read(s, path);
+          return read(s, path);
         } catch (e) {
           if (e !== 'No such file or directory') throw e;
+          return '';
         }
-        if (!t) throw `no crontab for ${user}`;
-        return t;
+      };
+      if (op === '-l') {
+        const table = current();
+        if (!table) throw `no crontab for ${user}`;
+        return table;
       }
       if (op === '-e') {
-        s.edit = { path, root: root() };
+        s.edit = { path, root: isRoot(s), text: current() };
         return '';
       }
       if (!op) throw 'usage: crontab -l | -e | FILE';
@@ -164,3 +162,5 @@ export function serviceCommands({ read, write, get, root }: Api): Record<string,
     },
   };
 }
+
+export const serviceCommands = build();

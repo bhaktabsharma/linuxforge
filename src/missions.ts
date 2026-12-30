@@ -1,11 +1,6 @@
-import { get, type State } from './engine';
-const file = (s: State) => (p: string) => {
-  try {
-    return get(s, '~/' + p);
-  } catch {
-    return undefined;
-  }
-};
+import type { State } from './core/types';
+import { nodeAt } from './check';
+const file = (s: State) => (path: string) => nodeAt(s, `~/${path}`);
 export const missions = [
   {
     id: 'dirs',
@@ -13,7 +8,7 @@ export const missions = [
     learn:
       'A directory holds files. mkdir NAME creates one and touch NAME creates an empty file. Paths starting with ~ begin in your home directory. "File exists" means the name is already taken.',
     task: 'Create the directory ~/evidence and an empty or filled file report.txt inside it.',
-    hint: 'mkdir ~/evidence, then touch ~/evidence/report.txt',
+    hint: 'mkdir ~/evidence; touch ~/evidence/report.txt',
     check: (s: State) => file(s)('evidence/report.txt')?.dir === false,
   },
   {

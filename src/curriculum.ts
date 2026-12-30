@@ -1,4 +1,5 @@
-import { get, type State } from './engine';
+import type { State } from './core/types';
+import { fileText as data } from './check';
 export type Lesson = {
   id: string;
   group: string;
@@ -12,13 +13,6 @@ export type Lesson = {
   calc?: boolean;
   check: (s: State) => boolean;
   quiz?: { q: string; options: string[]; answer: number; why: string };
-};
-const data = (s: State, p: string) => {
-  try {
-    return get(s, p).data;
-  } catch {
-    return '';
-  }
 };
 const group = 'Phase 00: orientation';
 export const lessons: Lesson[] = [

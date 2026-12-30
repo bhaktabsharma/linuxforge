@@ -1,14 +1,7 @@
-import type { Cmd, State } from './engine';
-export type Proc = {
-  pid: number;
-  ppid: number;
-  user: string;
-  cpu: number;
-  mem: number;
-  ni: number;
-  stat: string;
-  cmd: string;
-};
+// Simulated processes.
+import { currentUser, isRoot } from '../core/permissions';
+import type { Cmd, Proc, State } from '../core/types';
+
 export const seed = (): Proc[] =>
   (
     [
@@ -32,15 +25,15 @@ export const seed = (): Proc[] =>
   }));
 const name = (p: Proc) => p.cmd.split(' ')[0].split('/').pop()!.replace(/^-/, '');
 const SIG: Record<string, string> = { 1: 'HUP', 9: 'KILL', 15: 'TERM', 18: 'CONT', 19: 'STOP' };
-export function processCommands(root: () => boolean): Record<string, Cmd> {
+function build(): Record<string, Cmd> {
   const all = (s: State) => (s.procs ??= seed());
   const find = (s: State, pid: string) => {
     const p = all(s).find((x) => x.pid === Number(pid));
     if (!p) throw `(${pid}) - No such process`;
     return p;
   };
-  const own = (p: Proc) => {
-    if (!root() && p.user !== 'student') throw 'Operation not permitted';
+  const own = (s: State, p: Proc) => {
+    if (!isRoot(s) && p.user !== currentUser(s)) throw 'Operation not permitted';
   };
   const row = (user: string, ...rest: (string | number)[]) =>
     user.padEnd(8) + rest.map((x) => String(x).padStart(6)).join('') + '\n';
@@ -55,7 +48,7 @@ export function processCommands(root: () => boolean): Record<string, Cmd> {
     return { sig, rest: a.slice(1) };
   };
   const send = (s: State, p: Proc, sig: string) => {
-    own(p);
+    own(s, p);
     if (p.pid === 1) return;
     if (sig === 'STOP') p.stat = 'T';
     else if (sig === 'CONT') p.stat = 'S';
@@ -120,8 +113,8 @@ export function processCommands(root: () => boolean): Record<string, Cmd> {
       const v = Number(n),
         p = find(s, a[0] === '-p' ? a[1] : a[0]);
       if (!Number.isInteger(v) || v < -20 || v > 19) throw 'priority must be -20 to 19';
-      own(p);
-      if (!root() && v < p.ni) throw 'Permission denied';
+      own(s, p);
+      if (!isRoot(s) && v < p.ni) throw 'Permission denied';
       p.ni = v;
       return `${p.pid} priority now ${v}\n`;
     },
@@ -131,3 +124,5 @@ export function processCommands(root: () => boolean): Record<string, Cmd> {
       `up 3 days (simulated), load average: ${all(s).some((p) => p.cpu > 90 && p.stat !== 'T') ? '1.02, 0.98, 0.95' : '0.02, 0.05, 0.01'}\n`,
   };
 }
+
+export const processCommands = build();

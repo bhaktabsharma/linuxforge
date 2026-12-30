@@ -1,12 +1,5 @@
-import { get, type State } from './engine';
+import { fileText as text } from './check';
 import type { Lesson } from './curriculum';
-const text = (s: State, p: string) => {
-  try {
-    return get(s, p).data;
-  } catch {
-    return '';
-  }
-};
 const group = 'Phase 14: software packages';
 export const phase14: Lesson[] = [
   {

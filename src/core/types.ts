@@ -1,0 +1,73 @@
+/** One entry in the virtual filesystem. Hard links are the same object under two names. */
+export type Node = {
+  dir: boolean;
+  mode: number;
+  owner: string;
+  /** Defaults to the group named after the owner. */
+  group?: string;
+  data: string;
+  kids: Record<string, Node>;
+  /** Target path, for symbolic links. */
+  link?: string;
+  ino?: number;
+  mtime?: number;
+  /** Character device such as /dev/null: writes are discarded. */
+  device?: boolean;
+};
+
+export type Proc = {
+  pid: number;
+  ppid: number;
+  user: string;
+  cpu: number;
+  mem: number;
+  ni: number;
+  stat: string;
+  cmd: string;
+};
+export type Svc = { active: string; enabled: boolean };
+export type Log = { u: string; t: string };
+export type NetConf = { addr: string; addr6: string; gw: string; dns: string };
+export type Net = { conf: NetConf; live: NetConf };
+
+/** Who the current command runs as. */
+export type Cred = { user: string; groups: string[] };
+
+export type State = {
+  root: Node;
+  cwd: string[];
+  vars: Record<string, { v: string; x: boolean }>;
+  history: string[];
+  status: number;
+  umask?: number;
+  procs?: Proc[];
+  services?: Record<string, Svc>;
+  journal?: Log[];
+  remoteKeys?: string[];
+  remoteFiles?: Record<string, string>;
+  net?: Net;
+  pkgs?: Record<string, string>;
+  dnfLog?: string[];
+  /** Version of the seeded lab files, used to upgrade saved labs. */
+  v?: number;
+
+  /** Set by a command that opens the editor. */
+  edit?: { path: string; root: boolean; text: string };
+
+  // The fields below exist only while a command line runs. They are never saved.
+  cred?: Cred;
+  /** False while a command's output goes to a file or pipe instead of the terminal. */
+  tty?: boolean;
+  /** Exit status requested by a command that also produced output. */
+  exit?: number;
+  /** Error messages from a command that carried on after a failure. */
+  errors?: string[];
+  /** Name to put in front of error messages, set by sudo. */
+  program?: string;
+};
+
+/** A command returns its standard output. It throws a string to fail. */
+export type Cmd = (s: State, args: string[], stdin: string) => string;
+
+/** A piece of terminal output, tagged so the UI can colour errors. */
+export type Chunk = { text: string; stream: 'out' | 'err' };

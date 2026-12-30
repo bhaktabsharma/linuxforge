@@ -1,12 +1,5 @@
-import { get, type State } from './engine';
+import { nodeAt as at } from './check';
 import type { Lesson } from './curriculum';
-const at = (s: State, p: string) => {
-  try {
-    return get(s, p);
-  } catch {
-    return undefined;
-  }
-};
 const group = 'Phase 07: file permissions';
 export const phase07: Lesson[] = [
   {

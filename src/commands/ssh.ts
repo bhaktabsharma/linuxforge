@@ -1,5 +1,8 @@
-import type { Cmd, Node, State } from './engine';
-import { parse } from './text';
+// Simulated SSH: keys, key login to web01 and server configuration checks.
+import { parseArgs } from '../core/args';
+import { dirNode, get, read, write } from '../core/filesystem';
+import { isRoot } from '../core/permissions';
+import type { Cmd, State } from '../core/types';
 const rules: Record<string, RegExp> = {
   Port: /^\d+$/,
   PermitRootLogin: /^(yes|no|prohibit-password)$/,
@@ -20,13 +23,7 @@ export function checkSshd(text: string) {
   }
   return '';
 }
-type Api = {
-  read: (s: State, p: string) => string;
-  write: (s: State, p: string, d: string, append?: boolean) => void;
-  get: (s: State, p: string) => Node;
-  root: () => boolean;
-};
-export function sshCommands({ read, write, get, root }: Api): Record<string, Cmd> {
+function build(): Record<string, Cmd> {
   const has = (s: State, p: string) => {
     try {
       get(s, p);
@@ -36,13 +33,7 @@ export function sshCommands({ read, write, get, root }: Api): Record<string, Cmd
     }
   };
   const dir = (s: State) => {
-    get(s, '/home/student').kids['.ssh'] ??= {
-      dir: true,
-      mode: 0o700,
-      owner: 'student',
-      data: '',
-      kids: {},
-    };
+    get(s, '/home/student').kids['.ssh'] ??= { ...dirNode('student', 0o700), mtime: Date.now() };
   };
   const target = (t = '') => {
     const [user, host] = t.split('@');
@@ -52,7 +43,7 @@ export function sshCommands({ read, write, get, root }: Api): Record<string, Cmd
   };
   return {
     'ssh-keygen': (s, a) => {
-      const { o, files } = parse(a, '', 'tfNC'),
+      const { o, files } = parseArgs(a, '', 'tfNC'),
         type = o.t ?? 'ed25519';
       if (files.length || !['ed25519', 'rsa'].includes(type))
         throw 'supported: ssh-keygen [-t ed25519|rsa] [-f FILE]';
@@ -70,7 +61,7 @@ export function sshCommands({ read, write, get, root }: Api): Record<string, Cmd
       const {
         o,
         files: [t],
-      } = parse(a, '', 'i');
+      } = parseArgs(a, '', 'i');
       target(t);
       const pub = read(s, o.i ?? '/home/student/.ssh/id_ed25519.pub');
       s.remoteKeys = [...new Set([...(s.remoteKeys ?? []), pub])];
@@ -80,7 +71,7 @@ export function sshCommands({ read, write, get, root }: Api): Record<string, Cmd
       const {
         o,
         files: [t],
-      } = parse(a, '', 'i');
+      } = parseArgs(a, '', 'i');
       target(t);
       const key = o.i ?? '/home/student/.ssh/id_ed25519';
       if (!has(s, key)) throw 'Permission denied (publickey).';
@@ -99,10 +90,12 @@ export function sshCommands({ read, write, get, root }: Api): Record<string, Cmd
     },
     sshd: (s, a) => {
       if (a[0] !== '-t') throw 'supported: sshd -t';
-      if (!root()) throw 'Permission denied';
+      if (!isRoot(s)) throw 'Permission denied';
       const bad = checkSshd(read(s, '/etc/ssh/sshd_config'));
       if (bad) throw `/etc/ssh/sshd_config ${bad}`;
       return '';
     },
   };
 }
+
+export const sshCommands = build();

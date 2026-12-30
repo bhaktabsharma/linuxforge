@@ -1,10 +1,8 @@
-import type { Cmd, Node, State } from './engine';
-type Api = {
-  read: (s: State, p: string) => string;
-  write: (s: State, p: string, d: string) => void;
-  get: (s: State, p: string) => Node;
-  root: () => boolean;
-};
+// Simulated dnf and rpm.
+import { get, read, write } from '../core/filesystem';
+import { isRoot } from '../core/permissions';
+import type { Cmd, State } from '../core/types';
+
 type Pkg = { v: string; info: string; deps?: string[]; sec?: boolean; repo?: string };
 const catalog = new Map<string, Pkg>(
   Object.entries({
@@ -25,7 +23,7 @@ const owned: Record<string, Record<string, string>> = {
   httpd: { '/etc/httpd/conf/httpd.conf': 'Listen 80\n' },
 };
 const full = (n: string, v: string) => `${n}-${v}.el9.x86_64`;
-export function packageCommands({ read, write, get, root }: Api): Record<string, Cmd> {
+function build(): Record<string, Cmd> {
   const db = (s: State) =>
     (s.pkgs ??= {
       bash: '5.1.8',
@@ -62,7 +60,7 @@ export function packageCommands({ read, write, get, root }: Api): Record<string,
       sec = a.includes('--security'),
       [verb, name] = a.filter((x) => x !== '-y' && x !== '--security');
     const confirm = (what: string, l: string[]) => {
-      if (!root()) throw 'This command has to be run with superuser privileges';
+      if (!isRoot(s)) throw 'This command has to be run with superuser privileges';
       if (!yes) throw `${what}: ${l.join(', ')}\nOperation aborted. Add -y to confirm.`;
       (s.dnfLog ??= []).push(`${what} ${l.join(' ')}`);
     };
@@ -178,3 +176,5 @@ export function packageCommands({ read, write, get, root }: Api): Record<string,
     },
   };
 }
+
+export const packageCommands = build();
