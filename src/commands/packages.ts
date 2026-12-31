@@ -22,6 +22,9 @@ const owned: Record<string, Record<string, string>> = {
   coreutils: { '/usr/bin/ls': 'ELF coreutils ls\n' },
   httpd: { '/etc/httpd/conf/httpd.conf': 'Listen 80\n' },
 };
+/** Commands that only exist once their package is installed. */
+export const notInstalled = (s: State, command: string) => command === 'htop' && !s.pkgs?.htop;
+
 const full = (n: string, v: string) => `${n}-${v}.el9.x86_64`;
 function build(): Record<string, Cmd> {
   const db = (s: State) =>

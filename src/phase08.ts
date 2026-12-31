@@ -57,7 +57,7 @@ export const phase08: Lesson[] = [
     title: 'Signals and priority',
     text: [
       'TERM asks a process to exit cleanly. KILL forces it and cannot be handled, so use it last. A higher nice value means lower priority.',
-      'Background jobs (&, jobs, fg, bg) are not simulated yet.',
+      'A command ending in & runs in the background; jobs, fg and bg manage it (Phase 02). nice starts a command at a lower priority, and killall signals every process with that exact name.',
     ],
     commands: [
       'kill PID: sends TERM.',
@@ -72,6 +72,64 @@ export const phase08: Lesson[] = [
       options: ['TERM', 'HUP', 'KILL'],
       answer: 2,
       why: 'The kernel enforces it.',
+    },
+  },
+  {
+    id: 'p08-monitor',
+    group,
+    title: 'Watching memory and load',
+    text: [
+      'vmstat prints one line of figures: r is the number of processes wanting the CPU, si and so show swapping, us, sy, id and wa split CPU time into user, system, idle and waiting for disk. On a real system the first line is an average since boot, so read the later ones.',
+      'htop is a friendlier, interactive version of top. Debian and Ubuntu often include it; RHEL does not, and takes it from the extra EPEL repository. Here the forge-extras repository stands in for EPEL.',
+    ],
+    commands: [
+      'vmstat 1 5: five samples, one second apart.',
+      'sudo dnf install -y htop: once its repository is enabled.',
+      'free -h and uptime: memory and load averages.',
+    ],
+    task: 'Enable the forge-extras repository, install htop and run it, then save three vmstat samples to ~/vmstat.txt.',
+    hint: 'sudo sed -i s/enabled=0/enabled=1/ /etc/yum.repos.d/forge-extras.repo; sudo dnf install -y htop; htop; vmstat 1 3 > ~/vmstat.txt',
+    check: (s) =>
+      !!s.pkgs?.htop &&
+      data(s, '~/vmstat.txt')
+        .split('\n')
+        .filter((l) => /^\s*\d/.test(l)).length >= 3,
+    quiz: {
+      q: 'si and so stay high in vmstat. What does that suggest?',
+      options: [
+        'The disk is full',
+        'The system is short of memory and swapping',
+        'The CPU is idle',
+      ],
+      answer: 1,
+      why: 'Pages are being moved to and from swap.',
+    },
+  },
+  {
+    id: 'p08-lsof',
+    group,
+    title: 'Which process has it open?',
+    text: [
+      'lsof lists open files, including network sockets. It answers two common questions: which program owns this port, and what is this process using?',
+      'Without root you only see your own processes, so an empty answer does not prove a port is free. A minimal RHEL install may need sudo dnf install lsof first.',
+    ],
+    commands: [
+      'sudo lsof -i :22: who uses port 22.',
+      'lsof -p PID: everything one process has open.',
+      'sudo lsof /tmp/.x/kworkerd: who is running or holding a file.',
+    ],
+    task: 'Find which program listens on port 22 and save the output to ~/port22.txt.',
+    hint: 'sudo lsof -i :22 > ~/port22.txt',
+    check: (s) => /^sshd .*LISTEN/m.test(data(s, '~/port22.txt')),
+    quiz: {
+      q: 'As a normal user, lsof -i :22 prints nothing. What does that show?',
+      options: [
+        'Nothing uses port 22',
+        'Only that none of your own processes use it',
+        'The network is down',
+      ],
+      answer: 1,
+      why: 'Other users’ files are hidden from you.',
     },
   },
 ];

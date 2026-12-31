@@ -1,4 +1,5 @@
 // Runs a parsed command line: redirections, pipelines, chaining and substitution.
+import { notInstalled } from '../commands/packages';
 import { registry } from '../commands/registry';
 import { expandValue, expandWord, variable } from './expand';
 import { get, read, relink, write, writeNode } from './filesystem';
@@ -159,7 +160,7 @@ function runCommand(
         program = name;
         const spec = registry.get(name);
         const onPath = variable(s, 'PATH').split(':').includes('/usr/bin');
-        if (!spec || (!spec.builtin && !onPath)) {
+        if (!spec || (!spec.builtin && !onPath) || notInstalled(s, name)) {
           status = 127;
           throw 'command not found';
         }

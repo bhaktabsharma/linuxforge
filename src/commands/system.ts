@@ -3,6 +3,7 @@ import { parent, parts, read } from '../core/filesystem';
 import { currentUser, isRoot } from '../core/permissions';
 import type { Cmd, State } from '../core/types';
 import { docs } from '../docs';
+import { notInstalled } from './packages';
 
 const exported = (s: State) =>
   Object.entries(s.vars)
@@ -31,7 +32,8 @@ export const systemCommands: Record<string, Cmd> = {
     names
       .map((name) => {
         const doc = docs.get(name);
-        if (doc && doc.builtin !== 'shell-only') return `/usr/bin/${name}\n`;
+        if (doc && doc.builtin !== 'shell-only' && !notInstalled(s, name))
+          return `/usr/bin/${name}\n`;
         s.exit = 1;
         return '';
       })

@@ -12,6 +12,7 @@ import { helpCommands } from './help';
 import { identityCommands } from './identity';
 import { jobCommands } from './jobs';
 import { logCommands } from './logs';
+import { monitorCommands } from './monitor';
 import { netCommands } from './network';
 import { ownershipCommands } from './ownership';
 import { packageCommands } from './packages';
@@ -51,6 +52,7 @@ const modules: Record<string, Cmd>[] = [
   viewerCommands,
   identityCommands,
   aclCommands,
+  monitorCommands,
 ];
 
 function build() {

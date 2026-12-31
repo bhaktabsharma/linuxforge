@@ -221,6 +221,36 @@ const entries: Record<string, CommandDoc> = {
     examples: ['sudo setcap cap_net_bind_service+ep /usr/local/bin/backup-tool'],
     options: { '-r': 'remove the capabilities' },
   },
+  htop: {
+    syntax: 'htop [-u USER]',
+    description: 'show processes with CPU and memory meters (install it first)',
+    safety: 'read',
+    lesson: 'p08-monitor',
+    examples: [
+      'sudo sed -i s/enabled=0/enabled=1/ /etc/yum.repos.d/forge-extras.repo; sudo dnf install -y htop; htop',
+    ],
+    options: { '-u': 'show one user’s processes' },
+  },
+  vmstat: {
+    syntax: 'vmstat [DELAY [COUNT]]',
+    description: 'show processes, memory, swap, disk and CPU figures on one line',
+    safety: 'read',
+    lesson: 'p08-monitor',
+    examples: ['vmstat', 'vmstat 1 3'],
+  },
+  lsof: {
+    syntax: 'lsof [-p PID] [-u USER] [-c NAME] [-i[:PORT]] [FILE]',
+    description: 'list open files and sockets and the processes using them',
+    safety: 'read',
+    lesson: 'p08-lsof',
+    examples: ['sudo lsof -i', 'sudo lsof -i :22', 'lsof -u student'],
+    options: {
+      '-p': 'one process',
+      '-u': 'one user',
+      '-c': 'commands starting with NAME',
+      '-i': 'network sockets, optionally on one port',
+    },
+  },
   cd: {
     syntax: 'cd [DIR | -]',
     description: 'change directory; cd - returns to the previous one',

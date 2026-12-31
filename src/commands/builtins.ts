@@ -5,6 +5,7 @@ import { can } from '../core/permissions';
 import { each, warn } from '../core/report';
 import type { Cmd } from '../core/types';
 import { docs } from '../docs';
+import { notInstalled } from './packages';
 
 export const builtinCommands: Record<string, Cmd> = {
   cd: (s, [target = variable(s, 'HOME')]) => {
@@ -36,7 +37,7 @@ export const builtinCommands: Record<string, Cmd> = {
         if (s.aliases && Object.hasOwn(s.aliases, name))
           return `${name} is aliased to \`${s.aliases[name]}'\n`;
         const doc = docs.get(name);
-        if (!doc) {
+        if (!doc || notInstalled(s, name)) {
           warn(s, `${name}: not found`);
           return '';
         }

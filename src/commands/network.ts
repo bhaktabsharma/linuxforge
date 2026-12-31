@@ -16,6 +16,33 @@ const fields = new Map<string, keyof NetConf>([
   ['ipv4.dns', 'dns'],
   ['ipv6.addresses', 'addr6'],
 ]);
+export type Socket = { proto: 'tcp' | 'udp'; local: string; peer?: string; program: string };
+
+const active = (s: State, service: string) => s.services?.[service]?.active === 'active';
+
+/** Every open socket, listening or connected. ss and lsof both report from this list. */
+export function sockets(s: State): Socket[] {
+  const address = (s.net?.live.addr ?? '192.168.56.10/24').split('/')[0];
+  // The planted program only has sockets while it is actually running.
+  const beacon =
+    active(s, 'updater') && (s.procs?.some((p) => p.cmd.endsWith('/kworkerd')) ?? true);
+  const all: (Socket & { open: boolean })[] = [
+    { proto: 'tcp', local: '0.0.0.0:22', program: 'sshd', open: active(s, 'sshd') },
+    { proto: 'tcp', local: '*:80', program: 'httpd', open: active(s, 'httpd') },
+    { proto: 'udp', local: '127.0.0.1:323', program: 'chronyd', open: true },
+    { proto: 'tcp', local: '0.0.0.0:4444', program: 'kworkerd', open: beacon },
+    { proto: 'tcp', local: `${address}:22`, peer: '10.0.0.5:40210', program: 'sshd', open: true },
+    {
+      proto: 'tcp',
+      local: `${address}:50111`,
+      peer: '203.0.113.9:4444',
+      program: 'kworkerd',
+      open: beacon,
+    },
+  ];
+  return all.filter((socket) => socket.open);
+}
+
 function build(): Record<string, Cmd> {
   const net = (s: State) => {
     const c = {
@@ -59,29 +86,20 @@ function build(): Record<string, Cmd> {
     (ip.startsWith(prefix(s))
       ? ['1', '2', '20'].includes(ip.split('.')[3])
       : prefix(s) === '192.168.56.' && net(s).live.gw === GW);
-  const on = (s: State, n: string) => s.services?.[n]?.active === 'active';
+  const on = active;
   const ss: Cmd = (s, [fl = '']) => {
     const t = fl.includes('t'),
       u = fl.includes('u'),
       p = fl.includes('p') && isRoot(s),
       listen = fl.includes('l');
-    const all: [string, string, string, boolean][] = listen
-      ? [
-          ['tcp', '0.0.0.0:22', 'sshd', on(s, 'sshd')],
-          ['tcp', '*:80', 'httpd', on(s, 'httpd')],
-          ['udp', '127.0.0.1:323', 'chronyd', true],
-          ['tcp', '0.0.0.0:4444', 'kworkerd', on(s, 'updater')],
-        ]
-      : [
-          ['tcp', `${own(s)}:22 10.0.0.5:40210`, 'sshd', true],
-          ['tcp', `${own(s)}:50111 203.0.113.9:4444`, 'kworkerd', on(s, 'updater')],
-        ];
-    return all
-      .filter((r) => r[3] && (!(t || u) || (t && r[0] === 'tcp') || (u && r[0] === 'udp')))
-      .map(
-        (r) =>
-          `${r[0]} ${listen ? (r[0] === 'udp' ? 'UNCONN' : 'LISTEN') : 'ESTAB'} ${r[1]}${p ? ` users:(("${r[2]}"))` : ''}\n`
-      )
+    return sockets(s)
+      .filter((k) => !k.peer === listen)
+      .filter((k) => !(t || u) || (t && k.proto === 'tcp') || (u && k.proto === 'udp'))
+      .map((k) => {
+        const state = !listen ? 'ESTAB' : k.proto === 'udp' ? 'UNCONN' : 'LISTEN';
+        const where = k.peer ? `${k.local} ${k.peer}` : k.local;
+        return `${k.proto} ${state} ${where}${p ? ` users:(("${k.program}"))` : ''}\n`;
+      })
       .join('');
   };
   const trace: Cmd = (s, [h]) => {

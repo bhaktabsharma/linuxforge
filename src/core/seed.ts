@@ -126,7 +126,7 @@ const template = (): State => ({
         0o440
       ),
       'sudoers.d': dirNode('root', 0o750, {}),
-      gshadow: fileNode('root:::\nwheel:::student\nsshd:!::\nstudent:!::\n', 'root', 0),
+      gshadow: fileNode('root:::\nwheel:::student\nsshd:!::\nchrony:!::\nstudent:!::\n', 'root', 0),
       'pam.d': dirNode(
         'root',
         0o755,
@@ -168,10 +168,13 @@ const template = (): State => ({
         0
       ),
       passwd: fileNode(
-        'root:x:0:0:root:/root:/bin/bash\nsshd:x:74:74:SSH daemon:/usr/share/empty.sshd:/sbin/nologin\nstudent:x:1000:1000:Student:/home/student:/bin/bash\nbackup2:x:0:0::/home/backup2:/bin/bash\n',
+        'root:x:0:0:root:/root:/bin/bash\nsshd:x:74:74:SSH daemon:/usr/share/empty.sshd:/sbin/nologin\nchrony:x:996:993::/var/lib/chrony:/sbin/nologin\nstudent:x:1000:1000:Student:/home/student:/bin/bash\nbackup2:x:0:0::/home/backup2:/bin/bash\n',
         'root'
       ),
-      group: fileNode('root:x:0:\nwheel:x:10:student\nsshd:x:74:\nstudent:x:1000:\n', 'root'),
+      group: fileNode(
+        'root:x:0:\nwheel:x:10:student\nsshd:x:74:\nchrony:x:993:\nstudent:x:1000:\n',
+        'root'
+      ),
     }),
     var: dirNode('root', 0o755, {
       spool: dirNode('root', 0o755, {

@@ -8,6 +8,7 @@ export const seed = (): Proc[] =>
   (
     [
       [1, 0, 'root', 0, 'S', '/usr/lib/systemd/systemd'],
+      [590, 1, 'chrony', 0, 'S', '/usr/sbin/chronyd'],
       [640, 1, 'root', 0, 'S', '/usr/sbin/sshd -D'],
       [812, 1, 'root', 0, 'S', '/usr/sbin/crond -n'],
       [1200, 640, 'student', 0, 'S', '-bash'],
@@ -25,10 +26,20 @@ export const seed = (): Proc[] =>
     stat,
     cmd,
   }));
-const name = (p: Proc) => p.cmd.split(' ')[0].split('/').pop()!.replace(/^-/, '');
+export const programName = (p: Proc) => p.cmd.split(' ')[0].split('/').pop()!.replace(/^-/, '');
+const name = programName;
+
+export const processList = (s: State) => (s.procs ??= seed());
+
+/** Simulated memory in MiB, shared by free, htop and vmstat. */
+export const MEMORY = { total: 3900, used: 1200, swap: 2048 };
+
+/** A busy, unsuspended process raises the load. */
+export const loadAverage = (s: State) =>
+  processList(s).some((p) => p.cpu > 90 && p.stat !== 'T') ? '1.02 0.98 0.95' : '0.02 0.05 0.01';
 const SIG: Record<string, string> = { 1: 'HUP', 9: 'KILL', 15: 'TERM', 18: 'CONT', 19: 'STOP' };
 function build(): Record<string, Cmd> {
-  const all = (s: State) => (s.procs ??= seed());
+  const all = processList;
   const find = (s: State, pid: string) => {
     const p = all(s).find((x) => x.pid === Number(pid));
     if (!p) throw `(${pid}) - No such process`;
@@ -137,8 +148,7 @@ function build(): Record<string, Cmd> {
     },
     free: () =>
       'Simulated values (MiB)\n       total  used  free\nMem:    3900  1200  2700\nSwap:   2048     0  2048\n',
-    uptime: (s) =>
-      `up 3 days (simulated), load average: ${all(s).some((p) => p.cpu > 90 && p.stat !== 'T') ? '1.02, 0.98, 0.95' : '0.02, 0.05, 0.01'}\n`,
+    uptime: (s) => `up 3 days (simulated), load average: ${loadAverage(s).replaceAll(' ', ', ')}\n`,
   };
 }
 
