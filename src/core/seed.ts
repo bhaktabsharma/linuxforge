@@ -5,7 +5,7 @@ import { dirNode, fileNode, HOME, SEED_TIME } from './filesystem';
 import type { Node, State } from './types';
 
 /** Raise this whenever seeded files are added. */
-export const VERSION = 16;
+export const VERSION = 17;
 
 /** Shortened copies of RHEL's files, to read. The simulator does not run PAM. */
 const PAM_FILES: Record<string, string[]> = {
@@ -70,9 +70,17 @@ const template = (): State => ({
       bin: dirNode('root', 0o755, {
         passwd: fileNode('', 'root', 0o4755),
         ls: fileNode('ELF coreutils ls (unexpected change)\n', 'root', 0o755),
+        newuidmap: { ...fileNode('ELF\n', 'root', 0o755), caps: 'cap_setuid=ep' },
       }),
       local: dirNode('root', 0o755, {
-        bin: dirNode('root', 0o755, { 'backup-tool': fileNode('#!/bin/sh\n', 'root', 0o4755) }),
+        bin: dirNode('root', 0o755, {
+          'backup-tool': fileNode('#!/bin/sh\n', 'root', 0o4755),
+          // Planted for investigation: reads any file without being SUID.
+          'report-helper': {
+            ...fileNode('#!/bin/sh\n', 'root', 0o755),
+            caps: 'cap_dac_read_search=ep',
+          },
+        }),
       }),
     }),
     dev: dirNode('root', 0o755, {

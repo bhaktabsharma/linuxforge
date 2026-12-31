@@ -2,6 +2,7 @@
 // To add a command, write its handler in one of these modules and describe it in docs.ts.
 import type { Cmd } from '../core/types';
 import { docs, type CommandDoc } from '../docs';
+import { aclCommands } from './acl';
 import { archiveCommands } from './archive';
 import { builtinCommands } from './builtins';
 import { fileCommands } from './files';
@@ -49,6 +50,7 @@ const modules: Record<string, Cmd>[] = [
   formatCommands,
   viewerCommands,
   identityCommands,
+  aclCommands,
 ];
 
 function build() {

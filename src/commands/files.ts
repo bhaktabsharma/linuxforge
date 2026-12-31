@@ -61,7 +61,8 @@ const blocks = (n: Node) => {
 function longFormat(rows: Row[], counts: Map<Node, number>, inode: boolean) {
   const cells = rows.map(({ name, node }) => ({
     inode: String(node.ino),
-    mode: modeString(node),
+    // A + marks an entry that has an ACL.
+    mode: modeString(node) + (node.acl || node.defaultAcl ? '+' : ''),
     links: String(counts.get(node) ?? 1),
     owner: node.owner,
     group: node.group ?? node.owner,

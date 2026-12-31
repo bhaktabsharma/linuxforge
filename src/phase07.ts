@@ -1,4 +1,4 @@
-import { nodeAt as at } from './check';
+import { fileText, nodeAt as at } from './check';
 import type { Lesson } from './curriculum';
 const group = 'Phase 07: file permissions';
 export const phase07: Lesson[] = [
@@ -91,6 +91,80 @@ export const phase07: Lesson[] = [
       ],
       answer: 0,
       why: 'Everyone can write there.',
+    },
+  },
+  {
+    id: 'p07-acl',
+    group,
+    title: 'Access control lists',
+    text: [
+      'Permissions name one owner and one group. An access control list adds entries for further users and groups. ls -l marks such a file with +.',
+      'The mask limits every entry except the owner and others. After chmod changes the group permissions of a file with an ACL, it is the mask that changed, so check getfacl for the effective rights.',
+    ],
+    commands: [
+      'getfacl FILE: show the entries.',
+      'setfacl -m u:NAME:r FILE: let one user read.',
+      'setfacl -x u:NAME FILE: remove that entry.',
+      'setfacl -b FILE: remove all extra entries.',
+    ],
+    task: 'Give the user asha read access to /srv/data/config.ini with an ACL. Create her first if she does not exist.',
+    hint: 'sudo useradd asha; sudo setfacl -m u:asha:r /srv/data/config.ini',
+    check: (s) => Boolean((at(s, '/srv/data/config.ini')?.acl?.users.asha ?? 0) & 4),
+    quiz: {
+      q: 'getfacl shows user:asha:rw- with mask::r--. What can asha do?',
+      options: ['Read and write', 'Only read', 'Nothing'],
+      answer: 1,
+      why: 'The effective rights are the entry limited by the mask.',
+    },
+  },
+  {
+    id: 'p07-defacl',
+    group,
+    title: 'Default ACLs on shared directories',
+    text: [
+      'A default ACL on a directory is copied to everything created inside it, and replaces the umask there. Subdirectories inherit it too.',
+      'It only affects new entries. Use setfacl -R for files that already exist.',
+    ],
+    commands: [
+      'setfacl -d -m g:NAME:rwx DIR: new files are open to the group.',
+      'setfacl -k DIR: remove the default ACL.',
+      'getfacl DIR: lines starting with default: are inherited.',
+    ],
+    task: 'Create /srv/shared with a default ACL giving the group analysts read, write and execute.',
+    hint: 'sudo groupadd analysts; sudo mkdir -p /srv/shared; sudo setfacl -d -m g:analysts:rwx /srv/shared',
+    check: (s) => at(s, '/srv/shared')?.defaultAcl?.groups.analysts === 7,
+    quiz: {
+      q: 'Which files get a default ACL entry?',
+      options: ['All files already there', 'Files created afterwards', 'Only hidden files'],
+      answer: 1,
+      why: 'Existing files keep what they have.',
+    },
+  },
+  {
+    id: 'p07-caps',
+    group,
+    title: 'File capabilities',
+    text: [
+      'Linux splits root’s power into capabilities. A program can be given just one, such as cap_net_bind_service to listen below port 1024, instead of being SUID root.',
+      'Some capabilities are as strong as root: cap_dac_read_search reads any file and cap_setuid can become any user. An audit for SUID files misses them, so search for capabilities too.',
+    ],
+    commands: [
+      'getcap -r /usr: find files with capabilities.',
+      'sudo setcap cap_net_bind_service+ep FILE: grant one.',
+      'sudo setcap -r FILE: remove them.',
+    ],
+    task: 'Save the list of files under /usr that have capabilities into ~/caps.txt, and decide which one does not belong.',
+    hint: 'getcap -r /usr > ~/caps.txt',
+    check: (s) => fileText(s, '~/caps.txt').includes('cap_dac_read_search'),
+    quiz: {
+      q: 'Why check capabilities in a security review?',
+      options: [
+        'They slow the system down',
+        'They can give root-like power without the SUID bit',
+        'They stop backups',
+      ],
+      answer: 1,
+      why: 'A planted capability is a quiet way to keep privileges.',
     },
   },
 ];

@@ -1,6 +1,6 @@
 // The virtual filesystem: path resolution, reading, writing and tree traversal.
 import { can, currentUser, isRoot } from './permissions';
-import type { Node, State } from './types';
+import type { DefaultAcl, Node, State } from './types';
 
 export const HOME = ['home', 'student'];
 /** Modification time of files that ship with the lab (UTC). */
@@ -79,9 +79,22 @@ export function writable(s: State, path: string) {
   return result;
 }
 
-/** Add a newly created entry, applying the umask and SGID inheritance. */
+/** A default ACL takes the place of the umask for entries created in its directory. */
+function inherit(n: Node, from: DefaultAcl) {
+  const group = (n.mode >> 3) & (from.mask ?? from.group);
+  const user = (n.mode >> 6) & from.user;
+  n.mode = (n.mode & 0o7000) | (user << 6) | (group << 3) | (n.mode & from.other);
+  if (from.mask !== undefined)
+    n.acl = { group: from.group, users: { ...from.users }, groups: { ...from.groups } };
+  if (n.dir) n.defaultAcl = structuredClone(from);
+}
+
+/** Add a newly created entry, applying the umask or default ACL, and SGID inheritance. */
 export function attach(s: State, dir: Node, name: string, n: Node): Node {
-  if (n.link === undefined) n.mode &= ~(isRoot(s) ? 0o22 : (s.umask ?? 0o22));
+  if (n.link === undefined) {
+    if (dir.defaultAcl) inherit(n, dir.defaultAcl);
+    else n.mode &= ~(isRoot(s) ? 0o22 : (s.umask ?? 0o22));
+  }
   if (dir.mode & 0o2000) {
     n.group = dir.group ?? dir.owner;
     if (n.dir) n.mode |= 0o2000;
@@ -127,6 +140,8 @@ export function write(s: State, path: string, data: string, append = false, dept
 export function writeNode(n: Node, data: string, append: boolean) {
   if (n.device) return;
   n.data = append ? n.data + data : data;
+  // As on Linux, changing a file removes its capabilities.
+  delete n.caps;
   n.mtime = Date.now();
 }
 

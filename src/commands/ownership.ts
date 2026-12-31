@@ -28,7 +28,10 @@ export const ownershipCommands: Record<string, Cmd> = {
       n.group = group || (n.group ?? n.owner);
       if (user) n.owner = user;
       // Changing ownership clears SUID and SGID on files.
-      if (!n.dir) n.mode &= ~0o6000;
+      if (!n.dir) {
+        n.mode &= ~0o6000;
+        delete n.caps;
+      }
     });
   },
   chgrp: (s, [group = '', ...paths]) => {

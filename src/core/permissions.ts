@@ -1,7 +1,7 @@
 // Unix permission checks. Owner bits apply to the owner, group bits to members of
 // the file's group, "other" bits to everyone else.
 import { account, loginUser } from './login';
-import type { Cred, Node, State } from './types';
+import type { Acl, Cred, Node, State } from './types';
 
 const ROOT: Cred = { user: 'root', groups: ['root'] };
 
@@ -39,8 +39,22 @@ export const asRoot = <T>(s: State, action: () => T): T => asUser(s, 'root', act
 export function can(s: State, n: Node, bit: number): boolean {
   const cred = s.cred ?? credentials(s);
   if (cred.user === 'root') return true;
+  if (n.acl) return aclAllows(n, n.acl, cred, bit);
   const shift = n.owner === cred.user ? 6 : cred.groups.includes(n.group ?? n.owner) ? 3 : 0;
   return ((n.mode >> shift) & bit) !== 0;
+}
+
+/** The POSIX order: owner, named user, any matching group, then others. */
+function aclAllows(n: Node, acl: Acl, cred: Cred, bit: number) {
+  const mask = (n.mode >> 3) & 7;
+  if (n.owner === cred.user) return ((n.mode >> 6) & bit) !== 0;
+  if (Object.hasOwn(acl.users, cred.user)) return (acl.users[cred.user] & mask & bit) !== 0;
+  const matches = Object.entries(acl.groups)
+    .filter(([name]) => cred.groups.includes(name))
+    .map(([, bits]) => bits);
+  if (cred.groups.includes(n.group ?? n.owner)) matches.push(acl.group);
+  if (matches.length) return matches.some((bits) => (bits & mask & bit) !== 0);
+  return (n.mode & bit) !== 0;
 }
 
 /** In a sticky directory only the owner of the entry or directory may remove it. */

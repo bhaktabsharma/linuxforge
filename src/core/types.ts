@@ -13,7 +13,20 @@ export type Node = {
   mtime?: number;
   /** Character device such as /dev/null: writes are discarded. */
   device?: boolean;
+  /** Extra permission entries; the group bits of `mode` then hold the ACL mask. */
+  acl?: Acl;
+  /** What a directory passes on to entries created inside it. */
+  defaultAcl?: DefaultAcl;
+  /** File capabilities, written as getcap prints them. */
+  caps?: string;
 };
+
+export type Acl = {
+  group: number;
+  users: Record<string, number>;
+  groups: Record<string, number>;
+};
+export type DefaultAcl = Acl & { user: number; other: number; mask?: number };
 
 export type Proc = {
   pid: number;
