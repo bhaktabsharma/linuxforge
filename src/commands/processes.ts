@@ -72,7 +72,7 @@ function build(): Record<string, Cmd> {
         );
       if (f) throw 'supported: ps, ps aux, ps -ef';
       return all(s)
-        .filter((p) => p.user === 'student')
+        .filter((p) => p.user === currentUser(s))
         .map((p) => `${p.pid} ${name(p)}\n`)
         .join('');
     },

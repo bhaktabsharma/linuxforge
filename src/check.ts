@@ -1,11 +1,12 @@
 // Read-only helpers for lesson and mission checks.
 import { get } from './core/filesystem';
+import { asRoot } from './core/permissions';
 import type { State } from './core/types';
 
-/** The node at a path, or undefined when it does not exist or cannot be reached. */
+/** The node at a path, or undefined when it does not exist. Checks may look anywhere. */
 export function nodeAt(s: State, path: string, follow = true) {
   try {
-    return get(s, path, follow);
+    return asRoot(s, () => get(s, path, follow));
   } catch {
     return undefined;
   }

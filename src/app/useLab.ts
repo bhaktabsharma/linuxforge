@@ -1,6 +1,6 @@
 // The learner's lab: the simulated machine, saved progress, terminal tabs and the open file.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { get, initial, relink, save, upgrade, type Chunk, type State } from '../engine';
+import { get, initial, promptOf, relink, save, upgrade, type Chunk, type State } from '../engine';
 import { allLessons, type Lesson } from '../lessons';
 import type { Daily } from './progress';
 import { completeInSession, newSession, runInSession, type Session } from './sessions';
@@ -27,6 +27,7 @@ export type OpenFile = {
   saved: string;
   message: string;
   mode?: 'vi' | 'view';
+  check?: 'sudoers';
 };
 
 const note = (text: string): Entry => ({ kind: 'out', text });
@@ -118,7 +119,7 @@ export function useLab() {
       if (!file) return;
       const typed = content ?? file.text;
       const text = typed && !typed.endsWith('\n') ? `${typed}\n` : typed;
-      const result = save(data.state, file.path, text, file.root);
+      const result = save(data.state, file.path, text, file.root, file.check);
       if (result.error) {
         setFile({ ...file, text, message: `Not saved: ${result.error}` });
         return;
@@ -130,8 +131,7 @@ export function useLab() {
   );
 
   const active = tabs.find((t) => t.id === activeId) ?? tabs[0];
-  const cwd = (active.session ?? data.state).cwd;
-  const prompt = `student@forge:/${cwd.join('/')}$`;
+  const prompt = promptOf({ ...data.state, ...active.session });
 
   const patch = (id: number, change: (tab: Tab) => Partial<Tab>) =>
     setTabs((all) => all.map((t) => (t.id === id ? { ...t, ...change(t) } : t)));
@@ -159,7 +159,6 @@ export function useLab() {
     tabs,
     active,
     prompt,
-    cwd,
     file,
     picks,
     focusPending,

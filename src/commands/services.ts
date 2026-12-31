@@ -1,6 +1,6 @@
 // systemctl, journalctl and crontab. Unit files are the source of truth.
 import { get, read, write } from '../core/filesystem';
-import { isRoot } from '../core/permissions';
+import { currentUser, isRoot } from '../core/permissions';
 import type { Cmd, Log, State, Svc } from '../core/types';
 import { seed as seedProcs } from './processes';
 import { checkSshd } from './ssh';
@@ -130,7 +130,7 @@ function build(): Record<string, Cmd> {
         .join('');
     },
     crontab: (s, a, stdin) => {
-      let user = isRoot(s) ? 'root' : 'student';
+      let user = currentUser(s);
       if (a[0] === '-u') {
         if (!isRoot(s)) throw 'must be privileged to use -u';
         user = a[1] ?? '';

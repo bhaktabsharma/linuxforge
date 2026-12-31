@@ -106,4 +106,103 @@ export const phase06: Lesson[] = [
       why: 'The kernel checks the number, not the name.',
     },
   },
+  {
+    id: 'p06-su',
+    group,
+    title: 'Switching users',
+    text: [
+      'su starts a new shell as another user and exit returns to yours. su - gives a full login: that user’s home directory and environment. The prompt ends in # for root.',
+      'On RHEL, administrators usually prefer sudo: it needs no root password and logs each command. sudo -i gives a root shell when you need several commands in a row. who shows who is logged in.',
+    ],
+    commands: [
+      'sudo -i: a root shell. exit leaves it.',
+      'sudo su - NAME: become another user.',
+      'sudo -u NAME COMMAND: one command as that user.',
+      'whoami and id show who you are now.',
+    ],
+    task: 'Start a root shell with sudo -i. Look around, then type exit to return.',
+    hint: 'sudo -i',
+    check: (s) => s.logins?.at(-1)?.user === 'root',
+    quiz: {
+      q: 'What does the - in su - add?',
+      options: ['No password', 'The target user’s login environment', 'A log entry'],
+      answer: 1,
+      why: 'Without it you keep your current directory and most variables.',
+    },
+  },
+  {
+    id: 'p06-sudoers',
+    group,
+    title: 'Who may use sudo',
+    text: [
+      '/etc/sudoers lists rules such as: who where=(as whom) commands. A name starting with % is a group. Extra rules go in files under /etc/sudoers.d.',
+      'A mistake there can stop sudo working for everyone, so edit with visudo, which refuses to save a file it cannot parse. Allow exact commands rather than ALL where you can.',
+    ],
+    commands: [
+      '%wheel ALL=(ALL) ALL: members of wheel may run anything.',
+      'asha ALL=(root) NOPASSWD: /usr/bin/systemctl restart webapp: one exact command.',
+      'sudo visudo -f /etc/sudoers.d/NAME: edit a rule file.',
+      'sudo visudo -c: check every file. sudo -l: what you may run.',
+    ],
+    task: 'Create /etc/sudoers.d/backup allowing the group backup to run /usr/bin/tar as root.',
+    hint: "echo '%backup ALL=(root) /usr/bin/tar' | sudo tee /etc/sudoers.d/backup",
+    check: (s) =>
+      /^%backup\s+ALL=\(root\)\s+\/usr\/bin\/tar$/m.test(data(s, '/etc/sudoers.d/backup')),
+    quiz: {
+      q: 'Why is a rule allowing sudo tar risky?',
+      options: [
+        'tar is slow',
+        'tar as root can read or overwrite any file, and can run programs',
+        'tar needs a password',
+      ],
+      answer: 1,
+      why: 'Many ordinary programs give full control when run as root. Check before you allow one.',
+    },
+  },
+  {
+    id: 'p06-groups',
+    group,
+    title: 'Group membership and gshadow',
+    text: [
+      '/etc/group names each group and its supplementary members. /etc/gshadow holds group passwords and administrators; only root can read it. Group passwords are rarely used.',
+      'A new membership applies to shells started after the change. Removing someone from a group does not end what they already run.',
+    ],
+    commands: [
+      'sudo gpasswd -a USER GROUP: add to a group.',
+      'sudo gpasswd -d USER GROUP: remove.',
+      'sudo getent gshadow GROUP: the protected record.',
+    ],
+    task: 'Create the group audit and add student to it with gpasswd.',
+    hint: 'sudo groupadd audit; sudo gpasswd -a student audit',
+    check: (s) => !!row(s, 'group', 'audit')?.[3].split(',').includes('student'),
+    quiz: {
+      q: 'Who can read /etc/gshadow?',
+      options: ['Everyone', 'Only root', 'Members of the group'],
+      answer: 1,
+      why: 'Like shadow, it can hold password hashes.',
+    },
+  },
+  {
+    id: 'p06-pam',
+    group,
+    title: 'PAM: how logins are checked',
+    text: [
+      'Pluggable Authentication Modules let programs such as sshd, su and sudo share one set of login rules. Each service has a file in /etc/pam.d. Lines are read in order, by type: auth, account, password, session.',
+      'The control word says what a result means: required must succeed but the stack continues, requisite stops at once on failure, sufficient can end the stack with success. The simulator does not run PAM: these files are shortened copies for reading. Never edit PAM on a real server without a second root session open.',
+    ],
+    commands: [
+      'ls /etc/pam.d: one file for each service.',
+      'cat /etc/pam.d/system-auth: the shared rules.',
+      'pam_faillock locks after repeated failures; pam_pwquality checks new passwords; pam_wheel limits su.',
+    ],
+    task: 'Save the lines of /etc/pam.d/su that mention pam_wheel into ~/pam-wheel.txt.',
+    hint: 'grep pam_wheel /etc/pam.d/su > ~/pam-wheel.txt',
+    check: (s) => data(s, '~/pam-wheel.txt').includes('required      pam_wheel.so'),
+    quiz: {
+      q: 'What does requisite do when its module fails?',
+      options: ['Nothing', 'Stops the stack at once', 'Skips the next line'],
+      answer: 1,
+      why: 'required records the failure and carries on; requisite returns immediately.',
+    },
+  },
 ];

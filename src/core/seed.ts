@@ -5,7 +5,42 @@ import { dirNode, fileNode, HOME, SEED_TIME } from './filesystem';
 import type { Node, State } from './types';
 
 /** Raise this whenever seeded files are added. */
-export const VERSION = 15;
+export const VERSION = 16;
+
+/** Shortened copies of RHEL's files, to read. The simulator does not run PAM. */
+const PAM_FILES: Record<string, string[]> = {
+  su: [
+    'auth        sufficient    pam_rootok.so',
+    '# Uncomment to let members of wheel use su without a password.',
+    '#auth       sufficient    pam_wheel.so trust use_uid',
+    '# Uncomment to allow su only to members of wheel.',
+    '#auth       required      pam_wheel.so use_uid',
+    'auth        substack      system-auth',
+    'account     sufficient    pam_succeed_if.so uid = 0 use_uid quiet',
+    'account     include       system-auth',
+    'password    include       system-auth',
+    'session     include       system-auth',
+  ],
+  sshd: [
+    'auth        substack      password-auth',
+    'account     required      pam_nologin.so',
+    'account     include       password-auth',
+    'password    include       password-auth',
+    'session     required      pam_loginuid.so',
+    'session     include       password-auth',
+  ],
+  'system-auth': [
+    'auth        required      pam_env.so',
+    'auth        required      pam_faillock.so preauth silent',
+    'auth        sufficient    pam_unix.so nullok',
+    'auth        required      pam_faillock.so authfail',
+    'account     required      pam_unix.so',
+    'password    requisite     pam_pwquality.so',
+    'password    sufficient    pam_unix.so sha512 shadow use_authtok',
+    'session     required      pam_limits.so',
+    'session     required      pam_unix.so',
+  ],
+};
 
 const template = (): State => ({
   v: VERSION,
@@ -68,7 +103,32 @@ const template = (): State => ({
         'root'
       ),
     }),
+    root: dirNode('root', 0o550, {}),
     etc: dirNode('root', 0o755, {
+      sudoers: fileNode(
+        [
+          '## Sudoers allows particular users to run commands as another user.',
+          'Defaults    env_reset',
+          'root    ALL=(ALL)       ALL',
+          '## Allows people in group wheel to run all commands',
+          '%wheel  ALL=(ALL)       ALL',
+          '#includedir /etc/sudoers.d',
+        ].join('\n') + '\n',
+        'root',
+        0o440
+      ),
+      'sudoers.d': dirNode('root', 0o750, {}),
+      gshadow: fileNode('root:::\nwheel:::student\nsshd:!::\nstudent:!::\n', 'root', 0),
+      'pam.d': dirNode(
+        'root',
+        0o755,
+        Object.fromEntries(
+          Object.entries(PAM_FILES).map(([name, lines]) => [
+            name,
+            fileNode(['#%PAM-1.0', ...lines].join('\n') + '\n', 'root'),
+          ])
+        )
+      ),
       'yum.repos.d': dirNode('root', 0o755, {
         'forge.repo': fileNode('[forge]\nenabled=1\ngpgcheck=1\n', 'root'),
         'forge-extras.repo': fileNode('[forge-extras]\nenabled=0\ngpgcheck=1\n', 'root'),

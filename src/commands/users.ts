@@ -12,6 +12,20 @@ function build(): Record<string, Cmd> {
       .map((l) => l.split(':'));
   const put = (s: State, f: string, r: string[][]) =>
     write(s, '/etc/' + f, r.map((x) => x.join(':') + '\n').join(''));
+  /** /etc/group and /etc/gshadow must list the same groups and members. */
+  const putGroups = (s: State, groups: string[][]) => {
+    put(s, 'group', groups);
+    const old = s.root.kids.etc?.kids.gshadow ? rows(s, 'gshadow') : undefined;
+    if (!old) return;
+    put(
+      s,
+      'gshadow',
+      groups.map(([name, , , members]) => {
+        const before = old.find((r) => r[0] === name);
+        return [name, before?.[1] ?? '!', before?.[2] ?? '', members];
+      })
+    );
+  };
   const user = (s: State, n: string) => {
     const u = rows(s, 'passwd').find((r) => r[0] === n);
     if (!u) throw `user '${n}' does not exist`;
@@ -49,7 +63,7 @@ function build(): Record<string, Cmd> {
       if (list.includes(r[0]) && !m.includes(name)) m.push(name);
       r[3] = m.join(',');
     }
-    put(s, 'group', g);
+    putGroups(s, g);
   };
   const shadow = (s: State, n: string, fn: (r: string[]) => void) => {
     user(s, n);
@@ -73,7 +87,7 @@ function build(): Record<string, Cmd> {
     if (g.some((r) => r[0] === n)) throw `group '${n}' already exists`;
     const id = String(nextId(g));
     g.push([n, 'x', id, '']);
-    put(s, 'group', g);
+    putGroups(s, g);
     return id;
   };
   return {
@@ -90,12 +104,25 @@ function build(): Record<string, Cmd> {
       return n ? `${n} : ${l}\n` : l + '\n';
     },
     getent: (s, [db, key]) => {
-      if (!['passwd', 'group', 'shadow'].includes(db))
-        throw 'supported: getent passwd|group|shadow [NAME]';
+      if (!['passwd', 'group', 'shadow', 'gshadow'].includes(db))
+        throw 'supported: getent passwd|group|shadow|gshadow [NAME]';
       const hit = rows(s, db).filter((r) => !key || r[0] === key);
       if (!hit.length) throw '';
       return hit.map((r) => r.join(':') + '\n').join('');
     },
+    gpasswd: admin((s, [flag, name, group]) => {
+      if (!['-a', '-d'].includes(flag) || !group) throw 'supported: gpasswd -a|-d USER GROUP';
+      user(s, name);
+      const groups = rows(s, 'group');
+      const row = groups.find((r) => r[0] === group);
+      if (!row) throw `group '${group}' does not exist`;
+      const others = row[3].split(',').filter((m) => m && m !== name);
+      if (flag === '-d' && others.length === row[3].split(',').filter(Boolean).length)
+        throw `user '${name}' is not a member of '${group}'`;
+      row[3] = (flag === '-a' ? [...others, name] : others).join(',');
+      putGroups(s, groups);
+      return `${flag === '-a' ? 'Adding' : 'Removing'} user ${name} ${flag === '-a' ? 'to' : 'from'} group ${group}\n`;
+    }),
     groupadd: admin((s, [n]) => {
       addGroup(s, valid(n));
       return '';
@@ -108,7 +135,7 @@ function build(): Record<string, Cmd> {
       if (!r) throw `group '${old}' does not exist`;
       if (g.some((x) => x[0] === name)) throw `group '${name}' already exists`;
       r[0] = name;
-      put(s, 'group', g);
+      putGroups(s, g);
       return '';
     }),
     groupdel: admin((s, [n]) => {
@@ -117,9 +144,8 @@ function build(): Record<string, Cmd> {
       if (!r) throw `group '${n}' does not exist`;
       if (rows(s, 'passwd').some((u) => u[3] === r[2]))
         throw 'cannot remove the primary group of a user';
-      put(
+      putGroups(
         s,
-        'group',
         g.filter((x) => x !== r)
       );
       return '';
@@ -173,9 +199,8 @@ function build(): Record<string, Cmd> {
           f,
           rows(s, f).filter((r) => r[0] !== name)
         );
-      put(
+      putGroups(
         s,
-        'group',
         rows(s, 'group').filter((r) => !(r[0] === name && r[2] === u[3] && !r[3]))
       );
       if ('r' in o) detach(get(s, '/home'), name);

@@ -1,6 +1,6 @@
 // awk, the system log tools and the audit tools.
 import { get, read, write } from '../core/filesystem';
-import { asRoot, isRoot } from '../core/permissions';
+import { asRoot, currentUser, isRoot } from '../core/permissions';
 import type { Cmd, State } from '../core/types';
 
 function build(): Record<string, Cmd> {
@@ -43,7 +43,7 @@ function build(): Record<string, Cmd> {
         .join('');
     },
     logger: (s, a) => {
-      let tag = 'student';
+      let tag = currentUser(s);
       if (a[0] === '-t') {
         tag = a[1] ?? '';
         a = a.slice(2);

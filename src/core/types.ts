@@ -52,11 +52,20 @@ export type State = {
   aliases?: Record<string, string>;
   jobs?: Job[];
   lastJob?: number;
+  /** Shells started with su or sudo -i, each keeping what exit restores. */
+  logins?: { user: string; cwd: string[]; vars: State['vars'] }[];
   /** Version of the seeded lab files, used to upgrade saved labs. */
   v?: number;
 
   /** Set by a command that opens a file: nano (no mode), vi or a pager. */
-  edit?: { path: string; root: boolean; text: string; mode?: 'vi' | 'view' };
+  edit?: {
+    path: string;
+    root: boolean;
+    text: string;
+    mode?: 'vi' | 'view';
+    /** Refuse to save a file that would not parse, as visudo does. */
+    check?: 'sudoers';
+  };
 
   // The fields below exist only while a command line runs. They are never saved.
   cred?: Cred;
@@ -72,6 +81,8 @@ export type State = {
   background?: { command: string; pid?: number };
   /** Priority given by nice. */
   niceness?: number;
+  /** A shell change to make once the line has finished. */
+  switchTo?: { user: string; full: boolean } | { leave: true };
 };
 
 export type Job = { id: number; pid: number; command: string };

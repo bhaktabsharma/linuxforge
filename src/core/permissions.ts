@@ -1,33 +1,39 @@
 // Unix permission checks. Owner bits apply to the owner, group bits to members of
 // the file's group, "other" bits to everyone else.
+import { account, loginUser } from './login';
 import type { Cred, Node, State } from './types';
 
-export const LOGIN_USER = 'student';
 const ROOT: Cred = { user: 'root', groups: ['root'] };
 
-/** The login user's identity, including supplementary groups from /etc/group. */
-export function credentials(s: State): Cred {
-  const supplementary = (s.root.kids.etc?.kids.group?.data ?? '')
+/** A user's identity, including supplementary groups from /etc/group. */
+export function credentials(s: State, user = loginUser(s)): Cred {
+  if (user === 'root') return rootCredentials();
+  const groups = (s.root.kids.etc?.kids.group?.data ?? '')
     .split('\n')
-    .map((line) => line.split(':'))
-    .filter((fields) => fields[3]?.split(',').includes(LOGIN_USER))
+    .map((line) => line.split(':'));
+  const gid = account(s, user)?.[3];
+  const primary = groups.find((fields) => fields[2] === gid)?.[0] ?? user;
+  const supplementary = groups
+    .filter((fields) => fields[0] !== primary && fields[3]?.split(',').includes(user))
     .map((fields) => fields[0]);
-  return { user: LOGIN_USER, groups: [LOGIN_USER, ...supplementary] };
+  return { user, groups: [primary, ...supplementary] };
 }
 
-export const currentUser = (s: State) => s.cred?.user ?? LOGIN_USER;
+export const currentUser = (s: State) => s.cred?.user ?? loginUser(s);
 export const isRoot = (s: State) => currentUser(s) === 'root';
 export const rootCredentials = (): Cred => ({ ...ROOT });
 
-export function asRoot<T>(s: State, action: () => T): T {
+export function asUser<T>(s: State, user: string, action: () => T): T {
   const before = s.cred;
-  s.cred = rootCredentials();
+  s.cred = credentials(s, user);
   try {
     return action();
   } finally {
     s.cred = before;
   }
 }
+
+export const asRoot = <T>(s: State, action: () => T): T => asUser(s, 'root', action);
 
 /** bit: 4 = read, 2 = write, 1 = execute or search. */
 export function can(s: State, n: Node, bit: number): boolean {

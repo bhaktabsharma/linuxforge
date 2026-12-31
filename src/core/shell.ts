@@ -3,7 +3,9 @@ import { registry } from '../commands/registry';
 import { expandValue, expandWord, variable } from './expand';
 import { get, read, relink, write, writeNode } from './filesystem';
 import { parse, type List, type Redirect, type SimpleCommand, type Word } from './parser';
+import { applySwitch } from './login';
 import { can, credentials, rootCredentials } from './permissions';
+import { parseSudoers } from './sudoers';
 import type { Chunk, Node, State } from './types';
 
 /** Where standard output or standard error goes. */
@@ -186,6 +188,7 @@ function runCommand(
 }
 
 function finish(s: State) {
+  applySwitch(s);
   delete s.cred;
   delete s.exit;
   delete s.errors;
@@ -213,8 +216,16 @@ export function run(previous: State, line: string) {
 }
 
 /** Save from the editor, with the rights the editor was opened with. */
-export function save(previous: State, path: string, data: string, root: boolean) {
+export function save(
+  previous: State,
+  path: string,
+  data: string,
+  root: boolean,
+  check?: 'sudoers'
+) {
   const s = structuredClone(previous);
+  const badLine = check && parseSudoers(data).badLine;
+  if (badLine) return { state: previous, error: `syntax error near line ${badLine}` };
   s.cred = root ? rootCredentials() : credentials(s);
   try {
     write(s, path, data);

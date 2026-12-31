@@ -7,7 +7,7 @@ import type { Cmd } from '../core/types';
 import { docs } from '../docs';
 
 export const builtinCommands: Record<string, Cmd> = {
-  cd: (s, [target = '~']) => {
+  cd: (s, [target = variable(s, 'HOME')]) => {
     const path = target === '-' ? variable(s, 'OLDPWD') : target;
     if (!path) throw 'OLDPWD not set';
     const n = get(s, path);

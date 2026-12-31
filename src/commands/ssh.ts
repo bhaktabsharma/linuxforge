@@ -1,7 +1,8 @@
 // Simulated SSH: keys, key login to web01 and server configuration checks.
+import { homeOf } from '../core/login';
 import { parseArgs } from '../core/args';
 import { dirNode, get, read, write } from '../core/filesystem';
-import { isRoot } from '../core/permissions';
+import { currentUser, isRoot } from '../core/permissions';
 import type { Cmd, State } from '../core/types';
 const rules: Record<string, RegExp> = {
   Port: /^\d+$/,
@@ -33,7 +34,7 @@ function build(): Record<string, Cmd> {
     }
   };
   const dir = (s: State) => {
-    get(s, '/home/student').kids['.ssh'] ??= { ...dirNode('student', 0o700), mtime: Date.now() };
+    get(s, homeOf(s)).kids['.ssh'] ??= { ...dirNode(currentUser(s), 0o700), mtime: Date.now() };
   };
   const target = (t = '') => {
     const [user, host] = t.split('@');
@@ -48,7 +49,7 @@ function build(): Record<string, Cmd> {
       if (files.length || !['ed25519', 'rsa'].includes(type))
         throw 'supported: ssh-keygen [-t ed25519|rsa] [-f FILE]';
       dir(s);
-      const path = o.f ?? `/home/student/.ssh/id_${type}`;
+      const path = o.f ?? `${homeOf(s)}/.ssh/id_${type}`;
       if (has(s, path)) throw `${path} already exists`;
       const id = Math.random().toString(36).slice(2, 12);
       write(s, path, `SIMULATED PRIVATE KEY ${id}\n`);
@@ -63,7 +64,7 @@ function build(): Record<string, Cmd> {
         files: [t],
       } = parseArgs(a, '', 'i');
       target(t);
-      const pub = read(s, o.i ?? '/home/student/.ssh/id_ed25519.pub');
+      const pub = read(s, o.i ?? `${homeOf(s)}/.ssh/id_ed25519.pub`);
       s.remoteKeys = [...new Set([...(s.remoteKeys ?? []), pub])];
       return 'Number of key(s) added: 1 (simulated, no password asked)\n';
     },
@@ -73,14 +74,14 @@ function build(): Record<string, Cmd> {
         files: [t],
       } = parseArgs(a, '', 'i');
       target(t);
-      const key = o.i ?? '/home/student/.ssh/id_ed25519';
+      const key = o.i ?? `${homeOf(s)}/.ssh/id_ed25519`;
       if (!has(s, key)) throw 'Permission denied (publickey).';
       if (get(s, key).mode & 0o077)
         throw 'WARNING: UNPROTECTED PRIVATE KEY FILE! Permission denied (publickey).';
       if (!has(s, key + '.pub') || !s.remoteKeys?.includes(read(s, key + '.pub')))
         throw 'Permission denied (publickey).';
       dir(s);
-      const known = '/home/student/.ssh/known_hosts';
+      const known = `${homeOf(s)}/.ssh/known_hosts`;
       let out = '';
       if (!has(s, known) || !read(s, known).includes('web01')) {
         write(s, known, 'web01 ssh-ed25519 SIMULATEDHOSTKEY\n', true);

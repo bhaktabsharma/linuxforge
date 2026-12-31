@@ -51,6 +51,8 @@ test('every lesson and mission can be completed', async ({ page }) => {
       else await type(page, lesson.solution ?? lesson.hint);
       if (lesson.quiz) await page.locator('.quiz-option').nth(lesson.quiz.answer).click();
       await expect(status, lesson.id).toHaveText('✓ Completed');
+      // Leave the root shell that the user-switching lesson opens.
+      if (lesson.id === 'p06-su') await type(page, 'exit');
       await expectNoSidewaysScroll(page, lesson.id);
       if (i < allLessons.length - 1) await page.getByRole('link', { name: 'Next →' }).click();
     });

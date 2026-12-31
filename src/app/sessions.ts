@@ -3,7 +3,7 @@ import { complete, initial, run, type State } from '../engine';
 
 export type Session = Pick<
   State,
-  'cwd' | 'vars' | 'history' | 'status' | 'umask' | 'aliases' | 'jobs' | 'lastJob'
+  'cwd' | 'vars' | 'history' | 'status' | 'umask' | 'aliases' | 'jobs' | 'lastJob' | 'logins'
 >;
 
 export const sessionOf = (s: State): Session => ({
@@ -15,6 +15,7 @@ export const sessionOf = (s: State): Session => ({
   aliases: s.aliases,
   jobs: s.jobs,
   lastJob: s.lastJob,
+  logins: s.logins,
 });
 
 /** A new tab is a fresh login shell. */

@@ -8,6 +8,7 @@ import { fileCommands } from './files';
 import { formatCommands } from './format';
 import { grepCommands } from './grep';
 import { helpCommands } from './help';
+import { identityCommands } from './identity';
 import { jobCommands } from './jobs';
 import { logCommands } from './logs';
 import { netCommands } from './network';
@@ -47,6 +48,7 @@ const modules: Record<string, Cmd>[] = [
   jobCommands,
   formatCommands,
   viewerCommands,
+  identityCommands,
 ];
 
 function build() {

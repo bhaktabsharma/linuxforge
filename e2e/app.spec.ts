@@ -115,6 +115,7 @@ test('the roadmap filters phases and marks locked ones', async ({ page }) => {
   await expect(locked).toContainText('Locked: finish');
   await locked.getByText('Study anyway').click();
   await locked.locator('.lesson-row').first().click();
+  await expect(page).toHaveURL(/#\/lesson\//);
   await expect(page.locator('.lock-note')).toContainText('builds on');
 });
 
