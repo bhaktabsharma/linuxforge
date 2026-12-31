@@ -5,13 +5,15 @@ import { docs, type CommandDoc } from '../docs';
 import { archiveCommands } from './archive';
 import { builtinCommands } from './builtins';
 import { fileCommands } from './files';
+import { formatCommands } from './format';
 import { grepCommands } from './grep';
 import { helpCommands } from './help';
+import { jobCommands } from './jobs';
 import { logCommands } from './logs';
 import { netCommands } from './network';
 import { ownershipCommands } from './ownership';
 import { packageCommands } from './packages';
-import { processCommands } from './processes';
+import { processCommands, processLaunchers } from './processes';
 import { searchCommands } from './search';
 import { serviceCommands } from './services';
 import { sshCommands } from './ssh';
@@ -27,6 +29,7 @@ const modules: Record<string, Cmd>[] = [
   systemCommands,
   helpCommands,
   { sudo: sudoCommand((name) => registry.get(name)?.handler) },
+  processLaunchers((name) => registry.get(name)?.handler),
   fileCommands,
   searchCommands,
   ownershipCommands,
@@ -40,6 +43,8 @@ const modules: Record<string, Cmd>[] = [
   netCommands,
   archiveCommands,
   packageCommands,
+  jobCommands,
+  formatCommands,
 ];
 
 function build() {

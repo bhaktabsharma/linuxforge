@@ -21,21 +21,39 @@ function send(target: Target, text: string, stream: Chunk['stream']) {
 
 const joined = (chunks: Chunk[]) => chunks.map((c) => c.text).join('');
 
-/** Variable, directory and umask changes made inside do not reach the caller. */
+/** Variable, directory, umask and alias changes made inside do not reach the caller. */
 function inSubshell<T>(s: State, action: () => T): T {
-  const { vars, cwd, umask } = s;
+  const { vars, cwd, umask, aliases } = s;
   s.vars = structuredClone(vars);
   s.cwd = [...cwd];
+  s.aliases = { ...aliases };
   try {
     return action();
   } finally {
-    Object.assign(s, { vars, cwd, umask });
+    Object.assign(s, { vars, cwd, umask, aliases });
   }
 }
 
+/** Replace an alias in command position with its text, as Bash does before parsing. */
+function expandAliases(line: string, aliases: Record<string, string>, seen: string[] = []) {
+  const heads = parse(line)
+    .flatMap((item) => item.pipeline)
+    .map((command) => command.words[0])
+    // A quoted or escaped name is not an alias; `seen` stops alias ls='ls -l' repeating.
+    .filter((w) => w && Object.hasOwn(aliases, w.source) && !seen.includes(w.source));
+  let result = line;
+  for (const word of heads.reverse())
+    result =
+      result.slice(0, word.start) +
+      expandAliases(aliases[word.source], aliases, [...seen, word.source]) +
+      result.slice(word.start + word.source.length);
+  return result;
+}
+
 function runList(s: State, list: List, streams: Streams) {
-  for (const { join, pipeline } of list) {
+  for (const { join, pipeline, background } of list) {
     if ((join === '&&' && s.status) || (join === '||' && !s.status)) continue;
+    if (background !== undefined) s.background = { command: background };
     let stdin = '';
     pipeline.forEach((command, i) => {
       const piped: Chunk[] = [];
@@ -45,7 +63,18 @@ function runList(s: State, list: List, streams: Streams) {
       else execute();
       stdin = joined(piped);
     });
+    if (background !== undefined) finishBackground(s, streams);
   }
+}
+
+/** Report a job that was started, or that finished at once as most simulated commands do. */
+function finishBackground(s: State, streams: Streams) {
+  const { command, pid } = s.background!;
+  delete s.background;
+  const job = s.jobs?.find((j) => j.pid === pid);
+  const report = job ? `[${job.id}] ${job.pid}\n` : `[1]+  Done                    ${command}\n`;
+  streams.screen.push({ text: report, stream: 'out' });
+  s.status = 0;
 }
 
 /** Split leading NAME=value words from the command and its arguments. */
@@ -162,6 +191,8 @@ function finish(s: State) {
   delete s.errors;
   delete s.program;
   delete s.tty;
+  delete s.background;
+  delete s.niceness;
   return relink(s);
 }
 
@@ -172,7 +203,8 @@ export function run(previous: State, line: string) {
   if (line.trim()) s.history = [...s.history, line].slice(-200);
   const screen: Chunk[] = [];
   try {
-    runList(s, parse(line), { out: screen, err: screen, screen });
+    const expanded = s.aliases ? expandAliases(line, s.aliases) : line;
+    runList(s, parse(expanded), { out: screen, err: screen, screen });
   } catch (e) {
     screen.push({ text: `bash: ${e}\n`, stream: 'err' });
     s.status = 2;

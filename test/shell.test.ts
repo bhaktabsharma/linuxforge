@@ -19,7 +19,7 @@ test('chaining, status, globs, streams', () => {
   expect(out('touch a.log b.log; echo *.log "*.log"')).toBe('a.log b.log *.log\n');
   expect(out('cat < /etc/hosts')).toContain('localhost');
   expect(out('ls /x 2> e')).toBe('');
-  expect(out('echo a &')).toContain('syntax error');
+  expect(out('& echo a')).toContain('syntax error');
 });
 
 test('cd keeps PWD and OLDPWD, and cd - goes back', () => {

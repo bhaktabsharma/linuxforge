@@ -1,14 +1,20 @@
 // Terminal tabs: each has its own directory, variables and history on one shared machine.
 import { complete, initial, run, type State } from '../engine';
 
-export type Session = Pick<State, 'cwd' | 'vars' | 'history' | 'status' | 'umask'>;
+export type Session = Pick<
+  State,
+  'cwd' | 'vars' | 'history' | 'status' | 'umask' | 'aliases' | 'jobs' | 'lastJob'
+>;
 
-export const sessionOf = ({ cwd, vars, history, status, umask }: State): Session => ({
-  cwd,
-  vars,
-  history,
-  status,
-  umask,
+export const sessionOf = (s: State): Session => ({
+  cwd: s.cwd,
+  vars: s.vars,
+  history: s.history,
+  status: s.status,
+  umask: s.umask,
+  aliases: s.aliases,
+  jobs: s.jobs,
+  lastJob: s.lastJob,
 });
 
 /** A new tab is a fresh login shell. */

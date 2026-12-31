@@ -48,6 +48,10 @@ export type State = {
   net?: Net;
   pkgs?: Record<string, string>;
   dnfLog?: string[];
+  /** Aliases, background jobs and `$!` belong to one shell. */
+  aliases?: Record<string, string>;
+  jobs?: Job[];
+  lastJob?: number;
   /** Version of the seeded lab files, used to upgrade saved labs. */
   v?: number;
 
@@ -64,7 +68,13 @@ export type State = {
   errors?: string[];
   /** Name to put in front of error messages, set by sudo. */
   program?: string;
+  /** Set while a command line ending in & runs; `pid` once a job was started. */
+  background?: { command: string; pid?: number };
+  /** Priority given by nice. */
+  niceness?: number;
 };
+
+export type Job = { id: number; pid: number; command: string };
 
 /** A command returns its standard output. It throws a string to fail. */
 export type Cmd = (s: State, args: string[], stdin: string) => string;

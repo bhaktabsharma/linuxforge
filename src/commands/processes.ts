@@ -1,6 +1,8 @@
 // Simulated processes.
 import { currentUser, isRoot } from '../core/permissions';
 import type { Cmd, Proc, State } from '../core/types';
+import { docs } from '../docs';
+import { findJob } from './jobs';
 
 export const seed = (): Proc[] =>
   (
@@ -94,8 +96,23 @@ function build(): Record<string, Cmd> {
     },
     kill: (s, a) => {
       const { sig, rest } = signal(a);
-      if (!rest.length) throw 'usage: kill [-SIGNAL] PID';
-      for (const pid of rest) send(s, find(s, pid), sig);
+      if (!rest.length) throw 'usage: kill [-SIGNAL] PID|%JOB';
+      for (const target of rest) {
+        const pid = target.startsWith('%') ? String(findJob(s, target).pid) : target;
+        send(s, find(s, pid), sig);
+      }
+      return '';
+    },
+    killall: (s, a) => {
+      const {
+        sig,
+        rest: [q],
+      } = signal(a);
+      if (!q) throw 'usage: killall [-SIGNAL] NAME';
+      // Unlike pkill, killall matches the whole name.
+      const hit = all(s).filter((p) => name(p) === q);
+      if (!hit.length) throw `${q}: no process found`;
+      for (const p of hit) send(s, p, sig);
       return '';
     },
     pkill: (s, a) => {
@@ -126,3 +143,27 @@ function build(): Record<string, Cmd> {
 }
 
 export const processCommands = build();
+
+/** nice starts another command at a lower (or, for root, higher) priority. */
+export const processLaunchers = (
+  lookup: (name: string) => Cmd | undefined
+): Record<string, Cmd> => ({
+  nice: (s, args, stdin) => {
+    let value = 10;
+    let rest = args;
+    if (rest[0] === '-n') {
+      value = Number(rest[1]);
+      rest = rest.slice(2);
+    }
+    if (!rest.length) return `${s.niceness ?? 0}\n`;
+    if (!Number.isInteger(value)) throw 'invalid adjustment';
+    value = Math.min(19, Math.max(-20, value));
+    if (value < 0 && !isRoot(s)) throw 'cannot set niceness: Permission denied';
+    const [command, ...commandArgs] = rest;
+    const handler = docs.get(command)?.builtin === 'shell-only' ? undefined : lookup(command);
+    if (!handler) throw `${command}: No such file or directory`;
+    s.niceness = value;
+    s.program = command;
+    return handler(s, commandArgs, stdin);
+  },
+});

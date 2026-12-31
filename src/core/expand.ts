@@ -19,6 +19,7 @@ function lookup(s: State, name: string) {
   if (name === '?') return String(s.status);
   if (name === '#') return '0';
   if (name === '$') return SHELL_PID;
+  if (name === '!') return String(s.lastJob ?? '');
   if (name === '0') return 'bash';
   return /^[\d@*]$/.test(name) ? '' : variable(s, name);
 }

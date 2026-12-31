@@ -33,6 +33,8 @@ export const builtinCommands: Record<string, Cmd> = {
   type: (s, names) =>
     names
       .map((name) => {
+        if (s.aliases && Object.hasOwn(s.aliases, name))
+          return `${name} is aliased to \`${s.aliases[name]}'\n`;
         const doc = docs.get(name);
         if (!doc) {
           warn(s, `${name}: not found`);

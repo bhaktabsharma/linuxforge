@@ -45,7 +45,7 @@ describe('redirection', () => {
 });
 
 test('unsupported syntax is refused, not guessed at', () => {
-  for (const line of ['sleep 1 &', 'cat <<EOF', 'echo `date`', 'echo $((1+1))', '(ls)', ';']) {
+  for (const line of ['& ls', 'cat <<EOF', 'echo `date`', 'echo $((1+1))', '(ls)', ';']) {
     const r = play(line);
     expect(r.output, line).toContain('syntax error');
     expect(r.status, line).toBe(2);

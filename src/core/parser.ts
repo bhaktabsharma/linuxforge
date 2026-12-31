@@ -4,20 +4,25 @@ export type Part =
   | { type: 'text'; text: string; quoted: boolean }
   | { type: 'var'; name: string; quoted: boolean }
   | { type: 'sub'; list: List; quoted: boolean };
-export type Word = { parts: Part[]; source: string };
+export type Word = { parts: Part[]; source: string; start: number };
 export type Redirect =
   | { type: 'read'; target: Word }
   | { type: 'write'; fd: 1 | 2 | 'both'; append: boolean; target: Word }
   | { type: 'dup'; fd: 1 | 2; to: 1 | 2 };
 export type SimpleCommand = { words: Word[]; redirects: Redirect[] };
 export type Join = ';' | '&&' | '||';
-export type List = { join: Join; pipeline: SimpleCommand[] }[];
+export type List = {
+  join: Join;
+  pipeline: SimpleCommand[];
+  /** Ends in &; `source` is then the text that was typed. */
+  background?: string;
+}[];
 
 const MAX_DEPTH = 16;
 const WORD_END = /[\s|&;<>()]/;
 const REDIRECT = /&>>|&>|[012]?>&[12]|[012]?>>|[012]?>|<<|0?</y;
-const OPERATOR = /&&|\|\||;|\|/y;
-const VARIABLE = /\$([A-Za-z_]\w*|[?#@*$0-9])/y;
+const OPERATOR = /&&|\|\||;|\||&/y;
+const VARIABLE = /\$([A-Za-z_]\w*|[?#@*$!0-9])/y;
 const BRACED = /\$\{([A-Za-z_]\w*|[?0-9])\}/y;
 
 export function parse(source: string): List {
@@ -43,6 +48,7 @@ export function parse(source: string): List {
     let pipeline: SimpleCommand[] = [];
     let command: SimpleCommand = { words: [], redirects: [] };
     const isEmpty = () => !command.words.length && !command.redirects.length;
+    let start = at;
     const endCommand = (before: string) => {
       if (isEmpty()) fail(`unexpected '${before}'`);
       pipeline.push(command);
@@ -73,11 +79,13 @@ export function parse(source: string): List {
       if (operator === '|') endCommand('|');
       else if (operator) {
         endCommand(operator);
-        result.push({ join, pipeline });
+        const item: List[number] = { join, pipeline };
+        if (operator === '&') item.background = source.slice(start, at - 1).trim();
+        result.push(item);
         pipeline = [];
-        join = operator as Join;
-      } else if (source[at] === '&') fail('background jobs (&) are not simulated yet');
-      else if (source[at] === '(') fail('subshells and arrays are not simulated yet');
+        join = operator === '&' ? ';' : (operator as Join);
+        start = at;
+      } else if (source[at] === '(') fail('subshells and arrays are not simulated yet');
       else command.words.push(word(depth));
     }
 
@@ -131,7 +139,7 @@ export function parse(source: string): List {
         at++;
       }
     }
-    return { parts, source: source.slice(start, at) };
+    return { parts, source: source.slice(start, at), start };
   }
 
   function doubleQuoted(parts: Part[], text: (v: string, q: boolean) => void, depth: number) {
