@@ -7,12 +7,19 @@ import type { Cmd } from '../core/types';
 import { docs } from '../docs';
 
 export const builtinCommands: Record<string, Cmd> = {
-  cd: (s, [path = '~']) => {
+  cd: (s, [target = '~']) => {
+    const path = target === '-' ? variable(s, 'OLDPWD') : target;
+    if (!path) throw 'OLDPWD not set';
     const n = get(s, path);
     if (!n.dir) throw `${path}: Not a directory`;
     if (!can(s, n, 1)) throw `${path}: Permission denied`;
+    const from = `/${s.cwd.join('/')}`;
     s.cwd = parts(s, path);
-    return '';
+    const to = `/${s.cwd.join('/')}`;
+    s.vars.OLDPWD = { v: from, x: true };
+    s.vars.PWD = { v: to, x: true };
+    // Bash names the directory when it was not typed out.
+    return target === '-' ? `${to}\n` : '';
   },
   pwd: (s) => `/${s.cwd.join('/')}\n`,
   export: (s, args) =>

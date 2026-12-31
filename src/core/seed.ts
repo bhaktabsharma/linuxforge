@@ -20,6 +20,7 @@ const template = (): State => ({
       USER: 'student',
       SHELL: '/bin/bash',
       PATH: '/usr/local/bin:/usr/bin',
+      PWD: '/home/student',
     }).map(([k, v]) => [k, { v, x: true }])
   ),
   root: dirNode('root', 0o755, {
@@ -167,6 +168,7 @@ function addMissing(seeded: Node, saved: Node) {
 }
 
 export function upgrade(s: State) {
+  s.vars.PWD ??= { v: `/${s.cwd.join('/')}`, x: true };
   if (s.v === VERSION) return;
   const fresh = initial();
   addMissing(fresh.root, s.root);

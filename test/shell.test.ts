@@ -1,5 +1,6 @@
 import { test, expect } from 'vitest';
 import { initial, run } from '../src/engine';
+import { play } from './helpers';
 const out = (...l: string[]) =>
   l.reduce((a, c) => run(a.state, c), { state: initial(), output: '' }).output;
 test('variables, PATH and sudo', () => {
@@ -19,4 +20,14 @@ test('chaining, status, globs, streams', () => {
   expect(out('cat < /etc/hosts')).toContain('localhost');
   expect(out('ls /x 2> e')).toBe('');
   expect(out('echo a &')).toContain('syntax error');
+});
+
+test('cd keeps PWD and OLDPWD, and cd - goes back', () => {
+  expect(out('echo $PWD')).toBe('/home/student\n');
+  expect(out('cd /tmp', 'echo "$PWD $OLDPWD"')).toBe('/tmp /home/student\n');
+  expect(out('cd /tmp', 'cd -')).toBe('/home/student\n');
+  expect(out('cd /tmp', 'cd -', 'pwd')).toBe('/home/student\n');
+  expect(play('cd -').status).toBe(1);
+  expect(play('cd -').output).toContain('OLDPWD not set');
+  expect(out('echo $(cd /var; pwd)', 'echo $PWD')).toBe('/home/student\n');
 });

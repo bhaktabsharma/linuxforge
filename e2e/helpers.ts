@@ -35,3 +35,9 @@ export async function expectNoSidewaysScroll(page: Page, where: string) {
   );
   expect(extra, `horizontal overflow at ${where}`).toBeLessThanOrEqual(0);
 }
+
+/** The lesson list is closed on a phone until its button is pressed. */
+export async function showLessonList(page: Page) {
+  const open = page.getByRole('button', { name: 'Show lesson list' });
+  if (await open.isVisible()) await open.click();
+}

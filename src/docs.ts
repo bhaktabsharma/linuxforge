@@ -20,8 +20,8 @@ export type CommandDoc = {
 
 const entries: Record<string, CommandDoc> = {
   cd: {
-    syntax: 'cd [DIR]',
-    description: 'change directory',
+    syntax: 'cd [DIR | -]',
+    description: 'change directory; cd - returns to the previous one',
     safety: 'read',
     lesson: 'p00-shell',
     examples: ['cd /var/log', 'cd ~'],

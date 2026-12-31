@@ -1,8 +1,8 @@
 import { expect } from '@playwright/test';
-import { expectNoSidewaysScroll, terminal, test, type } from './helpers';
+import { expectNoSidewaysScroll, showLessonList, terminal, test, type } from './helpers';
 
 test('output, errors and completion appear in the terminal', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/lesson/p00-linux');
   const log = page.locator('.terminal-log');
   await type(page, 'echo "I am $(whoami)"');
   await expect(log).toContainText('I am student');
@@ -23,11 +23,12 @@ test('output, errors and completion appear in the terminal', async ({ page }) =>
 });
 
 test('a prose hint is not offered as a command', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/lesson/p00-linux');
   const hint = page.locator('.hint-details');
   await hint.locator('summary').click();
   await expect(hint.getByRole('button', { name: 'Try' })).toBeVisible();
 
+  await showLessonList(page);
   await page.getByRole('searchbox').fill('Editing files');
   await page.locator('.lesson-btn', { hasText: 'Editing files' }).click();
   await hint.locator('summary').click();
@@ -36,7 +37,7 @@ test('a prose hint is not offered as a command', async ({ page }) => {
 });
 
 test('a lab saved in the browser survives a reload', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/lesson/p00-linux');
   await type(page, 'echo remember > ~/note; cd /tmp');
   await page.reload();
   await type(page, 'cat ~/note; pwd');

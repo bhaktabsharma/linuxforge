@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { allLessons } from '../src/lessons';
-import { expectNoSidewaysScroll, test, type } from './helpers';
+import { expectNoSidewaysScroll, showLessonList, test, type } from './helpers';
 
 /** Lessons whose task is done in the editor: the command that opens it and the line to add. */
 const editorTasks: Record<string, { open: string; line: string }> = {
@@ -22,7 +22,7 @@ async function editFile(page: Page, open: string, line: string) {
 
 // One learner working through the whole course in order, keeping the same lab throughout.
 test('every lesson and mission can be completed', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/lesson/p00-linux');
   const status = page.locator('.lesson-header .status-pill');
 
   for (const [i, lesson] of allLessons.entries()) {
@@ -34,13 +34,15 @@ test('every lesson and mission can be completed', async ({ page }) => {
       if (lesson.quiz) await page.locator('.quiz-option').nth(lesson.quiz.answer).click();
       await expect(status, lesson.id).toHaveText('✓ Completed');
       await expectNoSidewaysScroll(page, lesson.id);
-      if (i < allLessons.length - 1) await page.getByRole('button', { name: 'Next →' }).click();
+      if (i < allLessons.length - 1) await page.getByRole('link', { name: 'Next →' }).click();
     });
   }
 
   // Phase counts exist at every width; the progress bar is hidden on phones.
   const phases = new Set(allLessons.map((l) => l.group)).size;
+  await showLessonList(page);
   await expect(page.locator('.phase-count.all-done')).toHaveCount(phases);
   await page.reload();
+  await showLessonList(page);
   await expect(page.locator('.phase-count.all-done')).toHaveCount(phases);
 });

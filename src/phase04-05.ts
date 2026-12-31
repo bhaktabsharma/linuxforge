@@ -58,7 +58,7 @@ export const phase04_05: Lesson[] = [
     ],
     task: 'Save the built-in help for cd into ~/cd-help.txt.',
     hint: 'help cd > ~/cd-help.txt',
-    check: (s) => data(s, 'cd-help.txt').includes('cd [DIR]'),
+    check: (s) => data(s, 'cd-help.txt').includes('cd [DIR'),
     quiz: {
       q: 'What does "Permission denied" mean?',
       options: [
