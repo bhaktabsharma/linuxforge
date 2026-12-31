@@ -4,6 +4,7 @@ import type { Cmd } from '../core/types';
 import { docs, type CommandDoc } from '../docs';
 import { aclCommands } from './acl';
 import { archiveCommands } from './archive';
+import { atCommands } from './at';
 import { builtinCommands } from './builtins';
 import { fileCommands } from './files';
 import { formatCommands } from './format';
@@ -53,6 +54,7 @@ const modules: Record<string, Cmd>[] = [
   identityCommands,
   aclCommands,
   monitorCommands,
+  atCommands,
 ];
 
 function build() {

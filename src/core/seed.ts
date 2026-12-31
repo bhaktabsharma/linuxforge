@@ -1,11 +1,11 @@
 // The starting state of the lab, and upgrades for labs saved by older versions.
 import { seedJournal, seedServices, unitFiles } from '../commands/services';
 import { sha256 } from '../sha256';
-import { dirNode, fileNode, HOME, SEED_TIME } from './filesystem';
+import { dirNode, fileNode, HOME, linkNode, SEED_TIME } from './filesystem';
 import type { Node, State } from './types';
 
 /** Raise this whenever seeded files are added. */
-export const VERSION = 17;
+export const VERSION = 18;
 
 /** Shortened copies of RHEL's files, to read. The simulator does not run PAM. */
 const PAM_FILES: Record<string, string[]> = {
@@ -75,6 +75,8 @@ const template = (): State => ({
       local: dirNode('root', 0o755, {
         bin: dirNode('root', 0o755, {
           'backup-tool': fileNode('#!/bin/sh\n', 'root', 0o4755),
+          'report-run': fileNode('#!/bin/sh\n# simulated\n', 'root', 0o755),
+          'report-db': fileNode('#!/bin/sh\n# simulated\n', 'root', 0o755),
           // Planted for investigation: reads any file without being SUID.
           'report-helper': {
             ...fileNode('#!/bin/sh\n', 'root', 0o755),
@@ -144,11 +146,10 @@ const template = (): State => ({
       'resolv.conf': fileNode('nameserver 192.168.56.53\n', 'root'),
       'logrotate.conf': fileNode('weekly\nrotate 4\ncreate\n', 'root'),
       systemd: dirNode('root', 0o755, {
-        system: dirNode(
-          'root',
-          0o755,
-          Object.fromEntries(unitFiles().map(([n, t]) => [n, fileNode(t, 'root')]))
-        ),
+        system: dirNode('root', 0o755, {
+          ...Object.fromEntries(unitFiles().map(([n, t]) => [n, fileNode(t, 'root')])),
+          'default.target': linkNode('/etc/systemd/system/multi-user.target', 'root'),
+        }),
       }),
       httpd: dirNode('root', 0o755, {
         conf: dirNode('root', 0o755, { 'httpd.conf': fileNode('Listne 80\n', 'root') }),
@@ -182,6 +183,7 @@ const template = (): State => ({
           student: fileNode('@reboot /tmp/.x/kworkerd\n', 'student', 0o600),
           root: fileNode('', 'root', 0o600),
         }),
+        at: dirNode('root', 0o700, {}),
       }),
       log: dirNode('root', 0o755, {
         messages: fileNode('Dec 28 09:00 forge systemd[1]: Startup finished.\n', 'root', 0o600),
@@ -243,7 +245,7 @@ export function upgrade(s: State) {
   if (s.v === VERSION) return;
   const fresh = initial();
   addMissing(fresh.root, s.root);
-  s.services ??= fresh.services;
+  s.services = { ...fresh.services, ...s.services };
   s.journal ??= fresh.journal;
   s.v = VERSION;
 }

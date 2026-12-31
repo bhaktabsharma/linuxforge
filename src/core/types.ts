@@ -37,6 +37,8 @@ export type Proc = {
   ni: number;
   stat: string;
   cmd: string;
+  /** The service whose main process this is. */
+  unit?: string;
 };
 export type Svc = { active: string; enabled: boolean };
 export type Log = { u: string; t: string };

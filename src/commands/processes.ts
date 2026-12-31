@@ -3,20 +3,23 @@ import { currentUser, isRoot } from '../core/permissions';
 import type { Cmd, Proc, State } from '../core/types';
 import { docs } from '../docs';
 import { findJob } from './jobs';
+import { logUnit } from './services';
 
 export const seed = (): Proc[] =>
   (
     [
       [1, 0, 'root', 0, 'S', '/usr/lib/systemd/systemd'],
       [590, 1, 'chrony', 0, 'S', '/usr/sbin/chronyd'],
-      [640, 1, 'root', 0, 'S', '/usr/sbin/sshd -D'],
-      [812, 1, 'root', 0, 'S', '/usr/sbin/crond -n'],
+      [640, 1, 'root', 0, 'S', '/usr/sbin/sshd -D', 'sshd'],
+      [812, 1, 'root', 0, 'S', '/usr/sbin/crond -n', 'crond'],
+      [813, 1, 'root', 0, 'S', '/usr/sbin/atd -f', 'atd'],
       [1200, 640, 'student', 0, 'S', '-bash'],
       [1450, 1200, 'student', 0.3, 'S', 'sleep 600'],
-      [1666, 1, 'student', 97.5, 'R', '/tmp/.x/kworkerd'],
+      [1666, 1, 'student', 97.5, 'R', '/tmp/.x/kworkerd', 'updater'],
       [1702, 1666, 'student', 0.1, 'S', 'sh -c run'],
     ] as const
-  ).map(([pid, ppid, user, cpu, stat, cmd]) => ({
+  ).map(([pid, ppid, user, cpu, stat, cmd, unit]) => ({
+    unit,
     pid,
     ppid,
     user,
@@ -68,6 +71,12 @@ function build(): Record<string, Cmd> {
     else if (sig !== 'HUP') {
       s.procs = all(s).filter((x) => x !== p);
       for (const c of s.procs) if (c.ppid === p.pid) c.ppid = 1;
+      // systemd notices when a service's main process is killed.
+      const state = p.unit ? s.services?.[p.unit] : undefined;
+      if (state?.active === 'active') {
+        state.active = sig === 'KILL' ? 'failed' : 'inactive';
+        logUnit(s, p.unit!, `${p.unit}.service: Main process exited, code=killed, status=${sig}`);
+      }
     }
   };
   return {

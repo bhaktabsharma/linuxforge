@@ -2,6 +2,7 @@
 import { read, write } from '../core/filesystem';
 import { isRoot } from '../core/permissions';
 import type { Cmd, NetConf, State } from '../core/types';
+import { activate, activeListeners } from './services';
 
 const GW = '192.168.56.1',
   DNS = '192.168.56.2',
@@ -30,6 +31,12 @@ export function sockets(s: State): Socket[] {
     { proto: 'tcp', local: '0.0.0.0:22', program: 'sshd', open: active(s, 'sshd') },
     { proto: 'tcp', local: '*:80', program: 'httpd', open: active(s, 'httpd') },
     { proto: 'udp', local: '127.0.0.1:323', program: 'chronyd', open: true },
+    ...activeListeners(s).map((l) => ({
+      proto: 'tcp' as const,
+      local: `*:${l.port}`,
+      program: 'systemd',
+      open: true,
+    })),
     { proto: 'tcp', local: '0.0.0.0:4444', program: 'kworkerd', open: beacon },
     { proto: 'tcp', local: `${address}:22`, peer: '10.0.0.5:40210', program: 'sshd', open: true },
     {
@@ -194,7 +201,9 @@ function build(): Record<string, Cmd> {
       const open =
         reach(s, ip) &&
         (local
-          ? (port === '22' && on(s, 'sshd')) || (port === '80' && on(s, 'httpd'))
+          ? (port === '22' && on(s, 'sshd')) ||
+            (port === '80' && on(s, 'httpd')) ||
+            activate(s, port)
           : ip.endsWith('.20') && port === '22');
       if (!open) throw `connect to ${h} port ${port} failed`;
       return `Connection to ${h} ${port} succeeded!\n`;
