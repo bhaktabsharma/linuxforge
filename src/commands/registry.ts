@@ -21,6 +21,7 @@ import { sudoCommand } from './sudo';
 import { systemCommands } from './system';
 import { textCommands } from './text';
 import { userCommands } from './users';
+import { viewerCommands } from './viewers';
 
 export type CommandSpec = CommandDoc & { name: string; handler: Cmd };
 
@@ -45,6 +46,7 @@ const modules: Record<string, Cmd>[] = [
   packageCommands,
   jobCommands,
   formatCommands,
+  viewerCommands,
 ];
 
 function build() {

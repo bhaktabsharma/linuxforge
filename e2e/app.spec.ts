@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
+import { allLessons } from '../src/lessons';
 import { expectNoSidewaysScroll, terminal, test, type } from './helpers';
 
 const PAGES: [hash: string, heading: string][] = [
@@ -211,8 +212,22 @@ test('progress and files saved by an older version are kept', async ({ page }) =
   await page.reload();
 
   await page.goto('./#/dashboard');
-  await expect(page.getByText('1 of 70 lessons and missions')).toBeVisible();
+  await expect(page.getByText(`1 of ${allLessons.length} lessons and missions`)).toBeVisible();
   await page.goto('./#/terminal');
   await type(page, 'cat ~/keep.txt; echo "$PWD"');
   await expect(page.locator('.terminal-log')).toContainText('keep\n/');
+});
+
+test('less opens a viewer, and a pipe into it shows the input', async ({ page }) => {
+  await page.goto('./#/terminal');
+  await type(page, 'less /etc/passwd');
+  const viewer = page.getByLabel('File viewer');
+  await expect(viewer).toContainText('root:x:0:0');
+  await expect(viewer).toBeFocused();
+  await expectNoSidewaysScroll(page, 'viewer');
+  await page.keyboard.press('q');
+  await expect(viewer).toHaveCount(0);
+  await type(page, 'echo from-a-pipe | less');
+  await expect(viewer).toContainText('from-a-pipe');
+  await page.getByRole('button', { name: 'Quit' }).click();
 });

@@ -20,6 +20,23 @@ async function editFile(page: Page, open: string, line: string) {
   await page.getByRole('button', { name: 'Close', exact: true }).click();
 }
 
+/** The vi lesson, typed key by key as a learner would. */
+async function editWithVi(page: Page) {
+  await type(page, 'vi ~/note.txt');
+  const box = page.getByRole('textbox', { name: 'vi editor' });
+  await expect(box).toBeFocused();
+  await page.keyboard.press('i');
+  await expect(page.getByText('-- INSERT --')).toBeVisible();
+  await page.keyboard.type('hello from vi');
+  await page.keyboard.press('Escape');
+  await page.keyboard.type(':q');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/E37: No write/)).toBeVisible();
+  await page.keyboard.type(':wq');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+}
+
 // One learner working through the whole course in order, keeping the same lab throughout.
 test('every lesson and mission can be completed', async ({ page }) => {
   await page.goto('./#/lesson/p00-linux');
@@ -29,7 +46,8 @@ test('every lesson and mission can be completed', async ({ page }) => {
     await test.step(lesson.id, async () => {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(lesson.title);
       const editor = editorTasks[lesson.id];
-      if (editor) await editFile(page, editor.open, editor.line);
+      if (lesson.id === 'p05-vim') await editWithVi(page);
+      else if (editor) await editFile(page, editor.open, editor.line);
       else await type(page, lesson.solution ?? lesson.hint);
       if (lesson.quiz) await page.locator('.quiz-option').nth(lesson.quiz.answer).click();
       await expect(status, lesson.id).toHaveText('✓ Completed');

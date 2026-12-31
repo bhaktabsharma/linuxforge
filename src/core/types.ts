@@ -55,8 +55,8 @@ export type State = {
   /** Version of the seeded lab files, used to upgrade saved labs. */
   v?: number;
 
-  /** Set by a command that opens the editor. */
-  edit?: { path: string; root: boolean; text: string };
+  /** Set by a command that opens a file: nano (no mode), vi or a pager. */
+  edit?: { path: string; root: boolean; text: string; mode?: 'vi' | 'view' };
 
   // The fields below exist only while a command line runs. They are never saved.
   cred?: Cred;

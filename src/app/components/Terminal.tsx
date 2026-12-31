@@ -3,6 +3,8 @@ import { applySuggestion, suggestions } from '../sessions';
 import { MAX_TABS, type Lab } from '../useLab';
 import { Editor } from './Editor';
 import { Highlighted } from './Highlighted';
+import { Pager } from './Pager';
+import { VimEditor } from './VimEditor';
 
 const QUICK = ['ls', 'ls -la', 'pwd', 'whoami', 'help'];
 
@@ -61,7 +63,10 @@ export function TerminalPanel({
     document.getElementById(`shell-tab-${next.id}`)?.focus();
   }
 
-  if (lab.file) return <Editor lab={lab} file={lab.file} />;
+  if (lab.file) {
+    const View = { nano: Editor, vi: VimEditor, view: Pager }[lab.file.mode ?? 'nano'];
+    return <View key={lab.file.path} lab={lab} file={lab.file} />;
+  }
 
   return (
     <div className="terminal-window">

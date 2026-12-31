@@ -66,4 +66,53 @@ export const phase05: Lesson[] = [
       why: 'The result is only printed.',
     },
   },
+  {
+    id: 'p05-vim',
+    group,
+    title: 'Editing with vi',
+    text: [
+      'vi is installed on almost every Linux server, so learn enough to make a change and get out. It has modes: keys are commands in normal mode, text in insert mode, and the line starting with : is command-line mode.',
+      'Press i to insert, then Esc to return to normal mode. Type :wq and Enter to save and quit, or :q! to leave without saving. The simulator has a small subset of vi.',
+    ],
+    commands: [
+      'vi FILE: opens the file in normal mode.',
+      'i, a, o: insert before the cursor, after it, or on a new line below.',
+      'dd, yy, p, x, u: delete or copy a line, paste, delete a character, undo.',
+      ':w saves, :q quits, :wq does both, :q! discards changes.',
+    ],
+    task: 'Use vi to create ~/note.txt containing the line: hello from vi',
+    hint: 'Run vi ~/note.txt, press i, type the line, press Esc, then type :wq and Enter.',
+    solution: "echo 'hello from vi' > ~/note.txt",
+    check: (s) => data(s, '~/note.txt').split('\n').includes('hello from vi'),
+    quiz: {
+      q: 'You changed a file in vi by mistake. How do you leave without saving?',
+      options: [':wq', ':q!', 'Esc twice'],
+      answer: 1,
+      why: ':q! quits and throws the changes away.',
+    },
+  },
+  {
+    id: 'p05-pager',
+    group,
+    title: 'Paging and joining files',
+    text: [
+      'less shows a long file one screen at a time without changing it. Space moves forward, b moves back and q quits. In a pipeline it passes text on like cat.',
+      'paste joins files side by side, a line from each. It is handy for turning two lists into a table.',
+    ],
+    commands: [
+      'less FILE: read a file. ls -l /etc | less reads long output.',
+      'paste A B: columns separated by a tab.',
+      'paste -d: A B: use : between the columns.',
+      'paste -s -d, A: put all the lines of A on one line.',
+    ],
+    task: 'Make ~/users.txt with the lines asha and ravi, ~/roles.txt with admin and analyst, then join them with : into ~/team.txt.',
+    hint: "printf 'asha\\nravi\\n' > ~/users.txt; printf 'admin\\nanalyst\\n' > ~/roles.txt; paste -d: ~/users.txt ~/roles.txt > ~/team.txt",
+    check: (s) => data(s, '~/team.txt') === 'asha:admin\nravi:analyst\n',
+    quiz: {
+      q: 'Which key leaves less?',
+      options: ['q', 'x', 'Ctrl+S'],
+      answer: 0,
+      why: 'q quits the pager.',
+    },
+  },
 ];

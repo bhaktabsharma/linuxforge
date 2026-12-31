@@ -31,7 +31,7 @@ export function Editor({ lab, file }: { lab: Lab; file: OpenFile }) {
             {file.message || (file.text !== file.saved ? 'Modified' : 'No unsaved changes')}
           </p>
           <div className="editor-btns">
-            <button type="button" className="btn-primary" onClick={lab.saveFile}>
+            <button type="button" className="btn-primary" onClick={() => lab.saveFile()}>
               Save
             </button>
             <button type="button" onClick={() => lab.closeFile()}>

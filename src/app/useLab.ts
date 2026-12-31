@@ -26,6 +26,7 @@ export type OpenFile = {
   text: string;
   saved: string;
   message: string;
+  mode?: 'vi' | 'view';
 };
 
 const note = (text: string): Entry => ({ kind: 'out', text });
@@ -96,6 +97,37 @@ export function useLab() {
   const saveDaily = useCallback((daily: Daily) => {
     setData((d) => (d.daily?.day === daily.day && d.daily.id === daily.id ? d : { ...d, daily }));
   }, []);
+
+  const editFile = useCallback(
+    (text: string) => setFile((f) => f && { ...f, text, message: '' }),
+    []
+  );
+
+  const closeFile = useCallback((force = false) => {
+    setFile((f) => {
+      if (!f) return f;
+      const warning = 'Unsaved changes. Press Close again to discard them.';
+      return !force && f.text !== f.saved && f.message !== warning
+        ? { ...f, message: warning }
+        : null;
+    });
+  }, []);
+
+  const saveFile = useCallback(
+    (close = false, content?: string) => {
+      if (!file) return;
+      const typed = content ?? file.text;
+      const text = typed && !typed.endsWith('\n') ? `${typed}\n` : typed;
+      const result = save(data.state, file.path, text, file.root);
+      if (result.error) {
+        setFile({ ...file, text, message: `Not saved: ${result.error}` });
+        return;
+      }
+      setData((d) => ({ ...d, state: result.state, done: merge(d.done, passed(result.state)) }));
+      setFile(close ? null : { ...file, text, saved: text, message: 'Saved.' });
+    },
+    [file, data.state]
+  );
 
   const active = tabs.find((t) => t.id === activeId) ?? tabs[0];
   const cwd = (active.session ?? data.state).cwd;
@@ -185,25 +217,9 @@ export function useLab() {
       setTabs([newTab(1, 'Lab files reset. Progress kept.')]);
       setActiveId(1);
     },
-    editFile: (text: string) => setFile((f) => f && { ...f, text, message: '' }),
-    closeFile(force = false) {
-      if (!file) return;
-      const warning = 'Unsaved changes. Press Close again to discard them.';
-      if (!force && file.text !== file.saved && file.message !== warning)
-        setFile({ ...file, message: warning });
-      else setFile(null);
-    },
-    saveFile() {
-      if (!file) return;
-      const text = file.text && !file.text.endsWith('\n') ? `${file.text}\n` : file.text;
-      const result = save(data.state, file.path, text, file.root);
-      if (result.error) {
-        setFile({ ...file, message: `Not saved: ${result.error}` });
-        return;
-      }
-      setData((d) => ({ ...d, state: result.state, done: merge(d.done, passed(result.state)) }));
-      setFile({ ...file, text, saved: text, message: 'Saved.' });
-    },
+    editFile,
+    closeFile,
+    saveFile,
     answerQuiz(lesson: Lesson, choice: number) {
       setPicks((p) => ({ ...p, [lesson.id]: choice }));
       if (choice === lesson.quiz?.answer)
