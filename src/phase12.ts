@@ -119,7 +119,7 @@ export const phase12: Lesson[] = [
     title: 'NetworkManager connection files',
     text: [
       'RHEL 9 keeps each connection in a file under /etc/NetworkManager/system-connections/. It must be readable by root only. Debian and Ubuntu may use NetworkManager too, or ifupdown or netplan.',
-      'nmcli con mod writes the file for you. If you edit the file by hand, NetworkManager does not notice until nmcli con reload, and nothing changes on the interface until nmcli con up.',
+      'Red Hat recommends changing profiles with nmcli, which writes the file for you. Edit it by hand mainly when repairing: NetworkManager does not notice until nmcli con reload, and nothing changes on the interface until nmcli con up.',
     ],
     commands: [
       'sudo cat /etc/NetworkManager/system-connections/ens3.nmconnection',
