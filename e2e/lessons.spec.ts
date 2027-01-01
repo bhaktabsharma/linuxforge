@@ -4,7 +4,7 @@ import { expectNoSidewaysScroll, showLessonList, test, type } from './helpers';
 
 /** Lessons whose task is done in the editor: the command that opens it and the line to add. */
 const editorTasks: Record<string, { open: string; line: string }> = {
-  'p05-edit': { open: 'sudo nano /etc/hosts', line: '10.0.0.20 web01' },
+  'p05-edit': { open: 'sudo nano /etc/hosts', line: '10.0.0.20 app01' },
   'p09-cron': { open: 'crontab -e', line: '30 2 * * * /usr/bin/date' },
 };
 

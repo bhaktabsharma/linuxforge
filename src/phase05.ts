@@ -7,14 +7,14 @@ export const phase05: Lesson[] = [
     group,
     title: 'Editing files',
     text: [
-      'nano is a simple editor. vi and vim have modes: press i to type, Esc to stop, :wq to save and quit, or :q! to quit without saving. Vim modes are not simulated here.',
+      'nano is a simple editor. vi and vim have modes: press i to type, Esc to stop, :wq to save and quit, or :q! to quit without saving. Try vim itself in the next lessons.',
       'Back up important configuration files before you edit them.',
     ],
     commands: ['sudo nano FILE: edits a root-owned file. Use the Save and Close buttons here.'],
-    task: 'Add the line 10.0.0.20 web01 to /etc/hosts.',
+    task: 'Add the line 10.0.0.20 app01 to /etc/hosts.',
     hint: 'Run sudo nano /etc/hosts, add the line, then Save.',
-    solution: 'echo "10.0.0.20 web01" | sudo tee -a /etc/hosts',
-    check: (s) => /^10\.0\.0\.20\s+web01\s*$/m.test(data(s, '/etc/hosts')),
+    solution: 'echo "10.0.0.20 app01" | sudo tee -a /etc/hosts',
+    check: (s) => /^10\.0\.0\.20\s+app01\s*$/m.test(data(s, '/etc/hosts')),
     quiz: {
       q: 'In vim, which quits without saving?',
       options: [':wq', ':q!', 'i'],
