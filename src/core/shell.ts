@@ -6,6 +6,7 @@ import { get, read, relink, write, writeNode } from './filesystem';
 import { parse, type List, type Redirect, type SimpleCommand, type Word } from './parser';
 import { applySwitch } from './login';
 import { can, credentials, rootCredentials } from './permissions';
+import { SERVER_COMMANDS, serverView } from './remote';
 import { parseSudoers } from './sudoers';
 import type { Chunk, Node, State } from './types';
 
@@ -57,7 +58,7 @@ function runList(s: State, list: List, streams: Streams) {
   for (const { join, pipeline, background } of list) {
     if ((join === '&&' && s.status) || (join === '||' && !s.status)) continue;
     if (background !== undefined) s.background = { command: background };
-    let stdin = '';
+    let stdin = s.stdin ?? '';
     pipeline.forEach((command, i) => {
       const piped: Chunk[] = [];
       const stdout = { sink: i === pipeline.length - 1 ? streams.out : piped };
@@ -68,6 +69,19 @@ function runList(s: State, list: List, streams: Streams) {
     });
     if (background !== undefined) finishBackground(s, streams);
   }
+}
+
+/** Run the line ssh was given on web01 and bring its output and errors back. */
+function runOnServer(s: State, stdin: string) {
+  const line = s.remoteLine!;
+  delete s.remoteLine;
+  const result = run({ ...serverView(s), allowed: SERVER_COMMANDS, stdin }, line);
+  s.remote = result.state.root;
+  s.exit = result.state.status;
+  const text = (stream: Chunk['stream']) =>
+    joined(result.chunks.filter((c) => c.stream === stream));
+  s.stderr = (s.stderr ?? '') + text('err');
+  return text('out');
 }
 
 /** Report a job that was started, or that finished at once as most simulated commands do. */
@@ -164,8 +178,13 @@ function runCommand(
           status = 127;
           throw 'command not found';
         }
+        if (s.allowed && !s.allowed.includes(name)) {
+          status = 127;
+          throw `not available on the practice server`;
+        }
         s.tty = 'sink' in stdout && stdout.sink === screen;
         output = spec.handler(s, args, stdin);
+        if (s.remoteLine !== undefined) output += runOnServer(s, stdin);
         status = s.exit ?? 0;
       } finally {
         for (const [key, before] of saved)
@@ -179,7 +198,9 @@ function runCommand(
   }
 
   const prefix = s.program ?? program;
-  const errors = [...(s.errors ?? []), ...messages].map((m) => `${prefix}: ${m}\n`).join('');
+  const errors =
+    (s.stderr ?? '') + [...(s.errors ?? []), ...messages].map((m) => `${prefix}: ${m}\n`).join('');
+  delete s.stderr;
   delete s.exit;
   delete s.errors;
   delete s.program;

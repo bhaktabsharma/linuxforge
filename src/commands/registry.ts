@@ -24,6 +24,7 @@ import { sshCommands } from './ssh';
 import { sudoCommand } from './sudo';
 import { systemCommands } from './system';
 import { textCommands } from './text';
+import { transferCommands } from './transfer';
 import { userCommands } from './users';
 import { viewerCommands } from './viewers';
 
@@ -55,6 +56,7 @@ const modules: Record<string, Cmd>[] = [
   aclCommands,
   monitorCommands,
   atCommands,
+  transferCommands,
 ];
 
 function build() {

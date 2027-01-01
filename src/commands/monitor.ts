@@ -103,7 +103,9 @@ function openFiles(s: State, list: Proc[]): Open[] {
     const binary = p.cmd.split(' ')[0];
     const shell = p.user !== 'root' && p.pid !== 1666;
     const cwd = p.pid === 1666 || p.pid === 1702 ? '/tmp/.x' : shell ? `/home/${p.user}` : '/';
-    const mine = listening.filter((k) => k.program === programName(p));
+    const mine = listening.filter(
+      (k) => k.program === programName(p) && (k.pid === undefined || k.pid === p.pid)
+    );
     return [
       { p, fd: 'cwd', type: 'DIR', name: p.user === 'chrony' ? '/' : cwd },
       { p, fd: 'txt', type: 'REG', name: PROGRAM_PATHS[binary] ?? binary },

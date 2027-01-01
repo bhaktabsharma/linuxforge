@@ -26,6 +26,20 @@ const line = (job: Job, state: string, long: boolean) =>
 
 const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 
+/** Add a long-running process. Started with &, it also becomes a job of this shell. */
+export function startProcess(s: State, cmd: string) {
+  const all = processes(s);
+  const pid = Math.max(SHELL_PID, ...all.map((p) => p.pid)) + 1;
+  const user = s.cred?.user ?? 'student';
+  const job = s.background && !s.background.pid ? s.background : undefined;
+  const ppid = job ? SHELL_PID : 1;
+  all.push({ pid, ppid, user, cpu: 0, mem: 0.1, ni: s.niceness ?? 0, stat: 'S', cmd });
+  if (!job) return;
+  const id = Math.max(0, ...(s.jobs ?? []).filter((j) => processOf(s, j)).map((j) => j.id)) + 1;
+  s.jobs = [...(s.jobs ?? []).filter((j) => j.id !== id), { id, pid, command: job.command }];
+  job.pid = s.lastJob = pid;
+}
+
 export const jobCommands: Record<string, Cmd> = {
   alias: (s, args) => {
     const aliases = (s.aliases ??= {});
@@ -58,28 +72,7 @@ export const jobCommands: Record<string, Cmd> = {
   sleep: (s, [time]) => {
     if (!time || !INTERVAL.test(time)) throw `invalid time interval '${time ?? ''}'`;
     // Time does not pass in the simulator, so only a background sleep stays around.
-    if (s.background && !s.background.pid) {
-      const all = processes(s);
-      const pid = Math.max(SHELL_PID, ...all.map((p) => p.pid)) + 1;
-      const id = Math.max(0, ...(s.jobs ?? []).filter((j) => processOf(s, j)).map((j) => j.id)) + 1;
-      const user = s.cred?.user ?? 'student';
-      const ni = s.niceness ?? 0;
-      all.push({
-        pid,
-        ppid: SHELL_PID,
-        user,
-        cpu: 0,
-        mem: 0.1,
-        ni,
-        stat: 'S',
-        cmd: `sleep ${time}`,
-      });
-      s.jobs = [
-        ...(s.jobs ?? []).filter((j) => j.id !== id),
-        { id, pid, command: s.background.command },
-      ];
-      s.background.pid = s.lastJob = pid;
-    }
+    if (s.background && !s.background.pid) startProcess(s, `sleep ${time}`);
     return '';
   },
   jobs: (s, [flag]) => {

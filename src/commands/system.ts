@@ -25,7 +25,7 @@ export function openEditor(s: State, path: string) {
 
 export const systemCommands: Record<string, Cmd> = {
   whoami: (s) => `${currentUser(s)}\n`,
-  hostname: () => 'forge\n',
+  hostname: (s) => `${s.hostname ?? 'forge'}\n`,
   date: () => `${new Date().toUTCString()}\n`,
   uname: (_, [flag]) => (flag === '-r' ? '0.0-simulated\n' : 'Linux\n'),
   which: (s, names) =>

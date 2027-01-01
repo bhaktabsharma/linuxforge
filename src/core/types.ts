@@ -42,7 +42,7 @@ export type Proc = {
 };
 export type Svc = { active: string; enabled: boolean };
 export type Log = { u: string; t: string };
-export type NetConf = { addr: string; addr6: string; gw: string; dns: string };
+export type NetConf = { addr: string; addr6: string; gw: string; gw6?: string; dns: string };
 export type Net = { conf: NetConf; live: NetConf };
 
 /** Who the current command runs as. */
@@ -58,6 +58,9 @@ export type State = {
   procs?: Proc[];
   services?: Record<string, Svc>;
   journal?: Log[];
+  /** The filesystem of web01, the practice server. */
+  remote?: Node;
+  /** Where labs saved before web01 had its own files kept keys and uploads. */
   remoteKeys?: string[];
   remoteFiles?: Record<string, string>;
   net?: Net;
@@ -96,6 +99,14 @@ export type State = {
   background?: { command: string; pid?: number };
   /** Priority given by nice. */
   niceness?: number;
+  /** A line ssh was asked to run on the server. */
+  remoteLine?: string;
+  /** Text a command wrote to standard error while succeeding, such as progress. */
+  stderr?: string;
+  /** Set in the server's shell only: its input, name and permitted commands. */
+  stdin?: string;
+  hostname?: string;
+  allowed?: string[];
   /** A shell change to make once the line has finished. */
   switchTo?: { user: string; full: boolean } | { leave: true };
 };

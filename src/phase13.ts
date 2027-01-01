@@ -1,4 +1,4 @@
-import { nodeAt as at, fileText as text } from './check';
+import { nodeAt as at, fileText as text, serverNode } from './check';
 import type { Lesson } from './curriculum';
 const group = 'Phase 13: archives and transfer';
 export const phase13: Lesson[] = [
@@ -53,6 +53,7 @@ export const phase13: Lesson[] = [
     commands: [
       'sha256sum FILE: prints the hash.',
       'sha256sum -c SHA256SUMS: checks files against a list.',
+      'sha512sum works the same way with a longer hash.',
     ],
     task: 'Check the files in /srv/data and save the results into ~/verify.txt.',
     hint: 'cd /srv/data; sha256sum -c SHA256SUMS > ~/verify.txt',
@@ -69,17 +70,68 @@ export const phase13: Lesson[] = [
     group,
     title: 'Secure copy',
     text: [
-      'scp copies files over SSH and uses the same keys. sftp and rsync are common too, but are not simulated yet.',
+      'scp copies files over SSH and uses the same keys. A path written host:path is on the other machine. Recent OpenSSH versions use the SFTP protocol underneath.',
     ],
     commands: ['scp FILE student@web01:NAME: upload.', 'scp student@web01:NAME DIR: download.'],
     task: 'Set up key login, then upload an archive of /srv/data to web01 as data.tar.gz.',
     hint: 'ssh-keygen; ssh-copy-id student@web01; tar -czf ~/data.tar.gz -C /srv data; scp ~/data.tar.gz student@web01:data.tar.gz',
-    check: (s) => !!s.remoteFiles?.['data.tar.gz'],
+    check: (s) => !!serverNode(s, '/home/student/data.tar.gz'),
     quiz: {
       q: 'What protects an scp transfer?',
       options: ['SSH', 'FTP', 'Nothing'],
       answer: 0,
       why: 'The data is encrypted in transit.',
+    },
+  },
+  {
+    id: 'p13-sftp',
+    group,
+    title: 'Managing remote files with sftp',
+    text: [
+      'sftp transfers and manages files over SSH. In scripts, give it a batch of commands with -b: it stops at the first failure, unless that line starts with -.',
+      'It replaces FTP, which sends passwords and data unencrypted. This simulator has no interactive sftp prompt, so pipe the commands in.',
+    ],
+    commands: [
+      'put LOCAL REMOTE and get REMOTE LOCAL.',
+      'ls, mkdir, rename, chmod, rm: manage files on the server.',
+      "printf 'ls\\n' | sftp -b - web01: run a batch from a pipe.",
+    ],
+    task: 'Make a reports directory on web01 and upload /srv/data/customers.csv into it with sftp.',
+    hint: "ssh-keygen; ssh-copy-id web01; printf 'mkdir reports\\nput /srv/data/customers.csv reports/customers.csv\\nls reports\\n' | sftp -b - web01",
+    check: (s) => !!serverNode(s, '/home/student/reports/customers.csv'),
+    quiz: {
+      q: 'Why prefer sftp to ftp?',
+      options: ['It is encrypted', 'It needs no account', 'It compresses everything'],
+      answer: 0,
+      why: 'FTP sends the password in clear text.',
+    },
+  },
+  {
+    id: 'p13-rsync',
+    group,
+    title: 'Synchronising with rsync',
+    text: [
+      'rsync sends only what differs. A trailing slash matters: data/ means the contents of data, while data means the directory itself.',
+      '--delete makes the destination a mirror and removes files there. Run with -n first and read the list. A mirror is not a backup on its own: a deletion or corruption is copied too.',
+    ],
+    commands: [
+      'rsync -avn SRC/ DEST/: preview.',
+      'rsync -av SRC/ web01:DIR/: copy over SSH.',
+      'rsync -av --delete SRC/ DEST/: mirror, removing extras.',
+    ],
+    task: 'Mirror /srv/data into backup/ on web01: preview it first, then copy.',
+    hint: 'ssh-keygen; ssh-copy-id web01; rsync -avn /srv/data/ web01:backup/; rsync -av /srv/data/ web01:backup/',
+    check: (s) =>
+      ['config.ini', 'customers.csv'].every((f) => serverNode(s, `/home/student/backup/${f}`)),
+    quiz: {
+      q: 'What does rsync -av --delete SRC/ DEST/ remove?',
+      options: [
+        'Files in SRC that are old',
+        'Files in DEST that SRC does not have',
+        'Nothing at all',
+      ],
+      answer: 1,
+      why: 'Preview with -n before using it.',
     },
   },
   {

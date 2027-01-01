@@ -1,5 +1,6 @@
 // Simulated processes.
 import { currentUser, isRoot } from '../core/permissions';
+import { warn } from '../core/report';
 import type { Cmd, Proc, State } from '../core/types';
 import { docs } from '../docs';
 import { findJob } from './jobs';
@@ -79,6 +80,15 @@ function build(): Record<string, Cmd> {
       }
     }
   };
+  // As pkill does, signal every match and report the ones that are not permitted.
+  const sendAll = (s: State, hit: Proc[], sig: string) => {
+    for (const p of hit)
+      try {
+        send(s, p, sig);
+      } catch (e) {
+        warn(s, `killing pid ${p.pid} failed: ${e}`);
+      }
+  };
   return {
     ps: (s, a) => {
       const f = a.join(' ');
@@ -132,7 +142,7 @@ function build(): Record<string, Cmd> {
       // Unlike pkill, killall matches the whole name.
       const hit = all(s).filter((p) => name(p) === q);
       if (!hit.length) throw `${q}: no process found`;
-      for (const p of hit) send(s, p, sig);
+      sendAll(s, hit, sig);
       return '';
     },
     pkill: (s, a) => {
@@ -143,7 +153,7 @@ function build(): Record<string, Cmd> {
       if (!q) throw 'usage: pkill [-SIGNAL] NAME';
       const hit = all(s).filter((p) => name(p).includes(q));
       if (!hit.length) throw '';
-      for (const p of hit) send(s, p, sig);
+      sendAll(s, hit, sig);
       return '';
     },
     renice: (s, [n, ...a]) => {

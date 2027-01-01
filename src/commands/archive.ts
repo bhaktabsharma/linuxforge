@@ -1,11 +1,11 @@
-// Archives, compression, checksums and scp. Archive formats are simulated.
+// Archives, compression and checksums. Archive formats are simulated.
 import { get, read, write } from '../core/filesystem';
 import { can } from '../core/permissions';
 import { warn } from '../core/report';
 import type { Cmd, State } from '../core/types';
 import { sha256 } from '../sha256';
+import { sha512 } from '../sha512';
 import { fileCommands } from './files';
-import { sshCommands } from './ssh';
 
 type Entry = { p: string; d?: boolean; x?: string; m: number };
 
@@ -23,6 +23,30 @@ function collect(s: State, path: string, name: string, status: number): Entry[] 
     ...Object.keys(n.kids).flatMap((k) => collect(s, `${path}/${k}`, `${name}/${k}`, status)),
   ];
 }
+
+/** sha256sum and sha512sum differ only in the hash they use. */
+const checksum =
+  (hash: (text: string) => string): Cmd =>
+  (s, a) => {
+    if (a[0] === '-c')
+      return read(s, a[1])
+        .split('\n')
+        .filter(Boolean)
+        .map((l) => {
+          const [expected, f] = l.split(/\s+/);
+          let ok = false;
+          try {
+            ok = hash(read(s, f)) === expected;
+          } catch {
+            // A file that cannot be read counts as FAILED.
+          }
+          if (!ok) s.exit = 1;
+          return `${f}: ${ok ? 'OK' : 'FAILED'}\n`;
+        })
+        .join('');
+    if (!a.length) throw 'missing file';
+    return a.map((f) => `${hash(read(s, f))}  ${f}\n`).join('');
+  };
 
 function build(): Record<string, Cmd> {
   const load = (text: string, magic: string): Entry[] => {
@@ -111,50 +135,8 @@ function build(): Record<string, Cmd> {
       unpack(s, list, dir ? dir + '/' : '');
       return names(list);
     },
-    sha256sum: (s, a) => {
-      if (a[0] === '-c')
-        return read(s, a[1])
-          .split('\n')
-          .filter(Boolean)
-          .map((l) => {
-            const [h, f] = l.split(/\s+/);
-            let ok = false;
-            try {
-              ok = sha256(read(s, f)) === h;
-            } catch {
-              // A file that cannot be read counts as FAILED.
-            }
-            if (!ok) s.exit = 1;
-            return `${f}: ${ok ? 'OK' : 'FAILED'}\n`;
-          })
-          .join('');
-      if (!a.length) throw 'missing file';
-      return a.map((f) => `${sha256(read(s, f))}  ${f}\n`).join('');
-    },
-    scp: (s, [src, dst]) => {
-      if (!dst) throw 'usage: scp SOURCE DEST';
-      const re = /^([^/]+@[^:]+):(.*)$/,
-        up = dst.match(re),
-        down = src.match(re);
-      if (!!up === !!down) throw 'one side must be user@host:path';
-      sshCommands.ssh(s, [(up ?? down)![1]], '');
-      const files = (s.remoteFiles ??= {}),
-        base = (p: string) => p.split('/').pop()!;
-      if (up) {
-        files[up[2] || base(src)] = read(s, src);
-        return '';
-      }
-      const data = files[down![2]];
-      if (data === undefined) throw `${down![2]}: No such file on the server`;
-      let to = dst;
-      try {
-        if (get(s, dst).dir) to = `${dst}/${base(down![2])}`;
-      } catch {
-        // The destination does not exist yet: it names the new file.
-      }
-      write(s, to, data);
-      return '';
-    },
+    sha256sum: checksum(sha256),
+    sha512sum: checksum(sha512),
   };
 }
 

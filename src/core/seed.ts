@@ -2,10 +2,12 @@
 import { seedJournal, seedServices, unitFiles } from '../commands/services';
 import { sha256 } from '../sha256';
 import { dirNode, fileNode, HOME, linkNode, SEED_TIME } from './filesystem';
+import { DEFAULT_NET, keyfile } from './netconf';
+import { serverView } from './remote';
 import type { Node, State } from './types';
 
 /** Raise this whenever seeded files are added. */
-export const VERSION = 18;
+export const VERSION = 19;
 
 /** Shortened copies of RHEL's files, to read. The simulator does not run PAM. */
 const PAM_FILES: Record<string, string[]> = {
@@ -145,6 +147,11 @@ const template = (): State => ({
       }),
       'resolv.conf': fileNode('nameserver 192.168.56.53\n', 'root'),
       'logrotate.conf': fileNode('weekly\nrotate 4\ncreate\n', 'root'),
+      NetworkManager: dirNode('root', 0o755, {
+        'system-connections': dirNode('root', 0o755, {
+          'ens3.nmconnection': fileNode(keyfile(DEFAULT_NET), 'root', 0o600),
+        }),
+      }),
       systemd: dirNode('root', 0o755, {
         system: dirNode('root', 0o755, {
           ...Object.fromEntries(unitFiles().map(([n, t]) => [n, fileNode(t, 'root')])),
@@ -240,12 +247,31 @@ function addMissing(seeded: Node, saved: Node) {
   }
 }
 
+/** Keys and uploads saved before web01 had its own filesystem become real files there. */
+function moveServerData(s: State) {
+  const { remoteKeys, remoteFiles } = s;
+  if (!remoteKeys && !remoteFiles) return;
+  const home = serverView(s).root.kids.home.kids.student;
+  if (remoteKeys?.length)
+    home.kids['.ssh'] = dirNode('student', 0o700, {
+      authorized_keys: fileNode(remoteKeys.join(''), 'student', 0o600),
+    });
+  for (const [name, data] of Object.entries(remoteFiles ?? {}))
+    if (!name.includes('/')) home.kids[name] = fileNode(data, 'student', 0o644);
+  delete s.remoteKeys;
+  delete s.remoteFiles;
+}
+
 export function upgrade(s: State) {
   s.vars.PWD ??= { v: `/${s.cwd.join('/')}`, x: true };
   if (s.v === VERSION) return;
   const fresh = initial();
   addMissing(fresh.root, s.root);
   s.services = { ...fresh.services, ...s.services };
+  moveServerData(s);
+  // A repaired network must survive a reload of the newly added profile file.
+  const profile = s.root.kids.etc?.kids.NetworkManager?.kids['system-connections'];
+  if (s.net && profile) profile.kids['ens3.nmconnection'].data = keyfile(s.net.conf);
   s.journal ??= fresh.journal;
   s.v = VERSION;
 }
